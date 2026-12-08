@@ -1,11 +1,13 @@
 // ตัวเก็บไฟล์ของจอดดี (service worker) — ทำให้เปิดแอปได้แม้ไม่มีเน็ต
 // - ไฟล์แอป + ข้อมูลจุดทั้งหมด: เก็บตั้งแต่ติดตั้ง · ใช้ของในเครื่องก่อน แล้วแอบอัปเดตเบื้องหลัง
-// - แผ่นแผนที่: เก็บเฉพาะที่เคยเปิดดู (สูงสุด ~3,000 แผ่น ราว 40–60 MB) เก่าสุดถูกลบก่อน
+// - แผ่นแผนที่: เก็บเฉพาะที่เคยเปิดดู นับขนาดจริง ไม่เกิน 90 MB เก่าสุดถูกลบก่อน
+//   (กติกา Stadia ข้อ 8: แอปมือถือเก็บไว้ใช้ออฟไลน์ได้ไม่เกิน 100 MB ต่อเครื่อง · ห้ามโหลดล่วงหน้าจำนวนมาก
+//    เจ้าของเลือก 8 ธ.ค. 2569 ให้ถือว่าเป็นแอปมือถือ + ส่งอีเมลถาม Stadia · ถ้าเขาตอบว่าไม่ได้ → เปลี่ยนเป็นเก็บตาม cache-control 6 ชม.)
 // - ฟอนต์: เก็บครั้งแรกที่โหลด
 // แก้ไฟล์แอปแล้วต้องเปลี่ยนเลข VERSION ทุกครั้ง ไม่งั้นเครื่องผู้ใช้จะได้ของเก่า
-const VERSION = 'jd-2026-12-08d';
-const APP = 'jd-app-' + VERSION, TILES = 'jd-tiles-v1', FONTS = 'jd-fonts-v1';
-const MAX_TILES = 3000;
+const VERSION = 'jd-2026-12-08e';
+const APP = 'jd-app-' + VERSION, TILES = 'jd-tiles-v2', FONTS = 'jd-fonts-v1';
+const MAX_BYTES = 90e6, TRIM_TO = 80e6; // เกิน 90 MB → ลบแผ่นเก่าสุดจนเหลือ 80 MB
 // ต้องตรงกับลิงก์ฟอนต์ใน index.html
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans+Thai:wght@500;600&display=swap';
 const FILES = [
@@ -18,7 +20,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('jd-app-') && k !== APP).map(k => caches.delete(k))))
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('jd-app-') && k !== APP) || k === 'jd-tiles-v1').map(k => caches.delete(k))))
     .then(() => self.clients.claim())
     .then(() => cacheFonts().catch(() => null))); // ไม่มีเน็ตตอนนี้ก็ไม่เป็นไร ลองใหม่รอบหน้า
 });
@@ -38,13 +40,34 @@ async function cacheFonts() {
   await c.put(FONT_CSS, r); // ใส่ CSS ทีหลังสุด = เป็นเครื่องหมายว่าเก็บครบแล้ว
 }
 
-let trimming = false;
+// ขนาดรวมของแผ่นแผนที่: นับครั้งแรกจากป้าย x-jd-size ของทุกแผ่น แล้วบวก/ลบต่อในหน่วยความจำ
+let tileBytes = null, trimming = false;
+const sizeOf = r => +(r && r.headers.get('x-jd-size')) || 90000; // ไม่มีป้าย → คิดแบบหนักสุดไว้ก่อน
+async function tileTotal(c) {
+  if (tileBytes == null) {
+    let t = 0;
+    for (const k of await c.keys()) t += sizeOf(await c.match(k));
+    if (tileBytes == null) tileBytes = t;
+  }
+  return tileBytes;
+}
 async function trimTiles() {
   if (trimming) return; trimming = true;
   try {
-    const c = await caches.open(TILES), ks = await c.keys();
-    if (ks.length > MAX_TILES) await Promise.all(ks.slice(0, ks.length - MAX_TILES).map(k => c.delete(k))); // keys() เรียงตามลำดับที่เก็บ
+    const c = await caches.open(TILES);
+    if (await tileTotal(c) <= MAX_BYTES) return;
+    for (const k of await c.keys()) { // keys() เรียงตามลำดับที่เก็บ = เก่าสุดก่อน
+      if (tileBytes <= TRIM_TO) break;
+      tileBytes -= sizeOf(await c.match(k));
+      await c.delete(k);
+    }
   } finally { trimming = false; }
+}
+async function putTile(c, req, r) {
+  const b = await r.blob(); // แผ่นแผนที่โหลดแบบ cors (crossOrigin ใน app.js) จึงอ่านขนาดได้
+  await c.put(req, new Response(b, { headers: { 'Content-Type': r.headers.get('Content-Type') || 'image/png', 'x-jd-size': String(b.size) } }));
+  if (tileBytes != null) tileBytes += b.size;
+  await trimTiles();
 }
 
 self.addEventListener('fetch', e => {
@@ -71,7 +94,7 @@ self.addEventListener('fetch', e => {
       if (hit) return hit;
       try {
         const r = await fetch(req);
-        if (r.ok || r.type === 'opaque') { await c.put(req, r.clone()); e.waitUntil(trimTiles()); }
+        if (r.ok && r.type === 'cors') e.waitUntil(putTile(c, req, r.clone())); // แบบ opaque ไม่รู้ขนาด → ไม่เก็บ
         return r;
       } catch (err) { return new Response('', { status: 504 }); } // ไม่มีเน็ตและไม่เคยเปิดตรงนี้ → แผ่นว่าง
     })());

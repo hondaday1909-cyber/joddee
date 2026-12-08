@@ -162,6 +162,9 @@ body[data-view=near] [data-panel=near],body[data-view=trip] [data-panel=trip]{di
 .leg{padding:0 0 8px 34px;font:700 18px "Chakra Petch","IBM Plex Sans Thai",sans-serif;color:var(--sun)}
 .tact{display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0}
 .tsug{margin-top:22px}
+.tnote{display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;font-size:16px;line-height:1.5}
+.tnote .i{flex:none;margin-top:3px;color:var(--go)}
+.tnote b{font-weight:600}
 .sg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .sg .row{margin-bottom:8px}
 .sg .b{margin-bottom:8px;min-height:78px}

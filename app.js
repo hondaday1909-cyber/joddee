@@ -26,6 +26,7 @@ const ICONS = {
   pt: '<rect x="4" y="4" width="10" height="16.5" rx="1.5"/><path d="M4 10h10M14 8l3.5 3v6.5a1.5 1.5 0 0 0 3 0V9.5L18 7"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   nav: '<path d="M4 11.5 20 4l-7.5 16-1.8-6.7z"/>',
+  map: '<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   star: '<path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>',
@@ -664,7 +665,9 @@ function renderTrip() {
     `<div class="tact"><button type="button" class="b" data-addday>${ic('plus')}<span>เพิ่มวัน</span></button>` +
     links.map((u, k) => `<a class="b go" href="${u}" target="_blank" rel="noopener">${ic('nav')}<span>นำทางทั้งทริป${links.length > 1 ? ' ช่วง ' + (k + 1) : ''}</span></a>`).join('') + `</div>` +
     (links.length > 1 ? '<p class="hint">Google Maps รับได้ครั้งละ 10 จุด จึงแบ่งเป็นช่วง</p>' : '') +
-    (all.length ? '<p class="hint">ระยะเป็นเส้นตรงโดยประมาณ ถนนจริงไกลกว่านี้ · ทริปเก็บในเครื่องนี้เท่านั้น</p>' : '') + sug;
+    (all.length ? '<p class="hint">ระยะเป็นเส้นตรงโดยประมาณ ถนนจริงไกลกว่านี้ · ทริปเก็บในเครื่องนี้เท่านั้น</p>' : '') +
+    // เตือนเก็บแผนที่ (เจ้าของขอ 8 ธ.ค.) — แอปเก็บพื้นแผนที่เฉพาะส่วนที่เคยเปิดดูตอนมีเน็ต โหลดล่วงหน้าทั้งเส้นทางไม่ได้ (กติกา Stadia)
+    (all.length ? '<p class="tnote">' + ic('map') + '<span><b>ก่อนออกเดินทาง</b> เปิดดูแผนที่รอบจุดในทริปตอนมีเน็ต แอปจะเก็บแผนที่ส่วนนั้นไว้ใช้ตอนไม่มีสัญญาณ (หมุดและข้อมูลจุดใช้ได้เสมออยู่แล้ว)</span></p>' : '') + sug;
   routeL.setLatLngs(all.length > 1 ? all.map(k => { const p = byK.get(k); return [p.la, p.lo]; }) : []);
   draw();
 }
