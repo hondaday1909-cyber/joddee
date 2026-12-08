@@ -37,6 +37,9 @@ const ICONS = {
   dl: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  priv: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', // จุดส่วนตัว = กุญแจ
+  pinadd: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M12 7v6M9 10h6"/>',
+  ok: '<path d="M5 12.5 10 17 19 7"/>',
 };
 const ic = (k, cls) => `<svg class="${cls || 'i'}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -80,7 +83,9 @@ function fmtHM(r) {
 }
 
 // ---------- สถานะ ----------
-let PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {}, SRC = '';
+// BASE = จุดตั้งต้นจาก points.json · PTS = BASE + ข้อมูลจากตาราง (อนุมัติแล้ว) + จุดส่วนตัว (rebuild)
+// p.by: ไม่มี = จากเพจ · 'user' = ผู้ใช้ส่งเข้ามา (อนุมัติแล้ว) · 'priv' = จุดส่วนตัว (เห็นเฉพาะคนมีรหัส)
+let BASE = [], PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {}, SRC = '';
 const st = { on: new Set(CATS), q: '', sel: null, view: 'map' };
 const BKK = 'กรุงเทพมหานคร';
 const admTxt = (a, v) => !v ? '' : v === BKK ? `เขต${a} กรุงเทพฯ` : `อ.${a} จ.${v}`;
@@ -88,6 +93,7 @@ const bareQ = s => s.replace(/^(จังหวัด|อำเภอ|จ\.|อ\
 const match = p => { const b = bareQ(st.q); return p.nl.includes(st.q) || (b && p.v && (p.a.includes(b) || p.v.includes(b))); };
 const visible = () => PTS.filter(p => p.c.some(c => st.on.has(c)) && (!st.q || match(p)));
 const pc = p => p.c.find(c => st.on.has(c)) || p.c[0];
+const pk = p => p.by === 'priv' ? 'priv' : pc(p); // สี/ไอคอนหมุด: จุดส่วนตัวใช้กุญแจทองเสมอ
 
 // ตำแหน่งของฉัน · src: sample (ตัวอย่าง ยังไม่รู้ตำแหน่งจริง) | gps | set (ตั้งเอง) | last (ตำแหน่งล่าสุดที่จำไว้)
 const SAMPLE = { la: 14.7055, lo: 101.4167, place: 'ปากช่อง นครราชสีมา' };
@@ -186,7 +192,7 @@ const draw = () => { if (!raf) raf = requestAnimationFrame(render); };
 function tipHtml(m) {
   if (m.jd.one) {
     const p = m.jd.p;
-    return `${esc(p.n)}<small>${CAT[pc(p)].l}${p.v ? ' · ' + esc(admTxt(p.a, p.v)) : ''}</small><small>${fmtKm(p.d)} กม. (เส้นตรง) · ขับราว ${fmtDrive(p.d)}</small>`;
+    return `${esc(p.n)}<small>${p.by === 'priv' ? 'จุดส่วนตัว · ' : ''}${CAT[pc(p)].l}${p.v ? ' · ' + esc(admTxt(p.a, p.v)) : ''}</small><small>${fmtKm(p.d)} กม. (เส้นตรง) · ขับราว ${fmtDrive(p.d)}</small>`;
   }
   return `${m.jd.n} จุด<small>กดเพื่อซูมเข้า</small>`;
 }
@@ -221,7 +227,7 @@ function render() {
     let m = markers.get(key);
     if (!m) {
       const html = one
-        ? `<span class="pin c-${pc(p)}">${ic(pc(p))}${p.no ? '<span class="dotnote"></span>' : ''}</span>`
+        ? `<span class="pin c-${pk(p)}">${ic(pk(p))}${p.no ? '<span class="dotnote"></span>' : ''}</span>`
         : `<span class="cl">${g.ps.length}</span>`;
       m = L.marker(ll, { pane: 'jdpins', icon: L.divIcon({ className: 'jdm', html, iconSize: null }), riseOnHover: true, keyboard: true });
       m.jd = { one, p, n: g.ps.length, ks: g.ps.map(q => q.k) };
@@ -230,10 +236,10 @@ function render() {
       m.addTo(map);
       const el = m.getElement();
       el.setAttribute('role', 'button');
-      el.setAttribute('aria-label', one ? p.n + ' (' + CAT[pc(p)].l + ')' : g.ps.length + ' จุด กดเพื่อซูมเข้า');
+      el.setAttribute('aria-label', one ? p.n + ' (' + (p.by === 'priv' ? 'จุดส่วนตัว · ' : '') + CAT[pc(p)].l + ')' : g.ps.length + ' จุด กดเพื่อซูมเข้า');
       el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onMarker(m, null); } });
       if (canHover && !one) m.on('tooltipopen', () => { const t = m.getTooltip().getElement(); if (t) t.style.removeProperty('--c'); });
-      if (canHover && one) m.on('tooltipopen', () => { const t = m.getTooltip().getElement(); if (t) t.style.setProperty('--c', `var(--c-${pc(p)})`); });
+      if (canHover && one) m.on('tooltipopen', () => { const t = m.getTooltip().getElement(); if (t) t.style.setProperty('--c', `var(--c-${pk(p)})`); });
       markers.set(key, m);
     } else m.setLatLng(ll);
     if (one) {
@@ -427,7 +433,7 @@ function openMeSheet(why) {
 }
 $('#mewhere').addEventListener('click', e => {
   if (e.target.closest('#mepick')) {
-    closeSheet(); setView('map'); picking = true; map.getContainer().style.cursor = 'crosshair';
+    closeSheet(); setView('map'); picking = 'me'; map.getContainer().style.cursor = 'crosshair';
     toast('แตะบนแผนที่ตรงที่คุณอยู่ (ซูม/ลากหาได้ก่อน)');
   }
   if (e.target.closest('#megps')) { closeSheet(); gpsBlocked = false; firstFix = true; toast('กำลังหาตำแหน่งของคุณ…'); startGps(true); }
@@ -443,9 +449,12 @@ $('#mewhere').addEventListener('submit', e => {
   err.hidden = true; closeSheet(); setView('map'); setMe(ll[0], ll[1], 'set');
   toast('ตั้งตำแหน่งแล้ว · ระยะและเวลาขับนับจากตรงนี้');
 });
+// picking: 'me' = ตั้งตำแหน่งของฉัน · 'add' = เลือกตำแหน่งจุดใหม่ (แผ่นเพิ่มจุด)
 function pickAt(ll) {
+  const mode = picking;
   picking = false; map.getContainer().style.cursor = '';
-  if (!inTH(ll.lat, ll.lng)) { toast('ตรงนั้นอยู่นอกไทย ลองแตะใหม่'); picking = true; map.getContainer().style.cursor = 'crosshair'; return; }
+  if (!inTH(ll.lat, ll.lng)) { toast('ตรงนั้นอยู่นอกไทย ลองแตะใหม่'); picking = mode; map.getContainer().style.cursor = 'crosshair'; return; }
+  if (mode === 'add') { setAddLL(ll.lat, ll.lng, 'tap'); openAdd(true); return; }
   setMe(ll.lat, ll.lng, 'set'); toast('ตั้งตำแหน่งแล้ว · ระยะและเวลาขับนับจากตรงนี้');
 }
 map.on('click', e => { if (picking) pickAt(e.latlng); });
@@ -499,8 +508,8 @@ results.addEventListener('click', e => {
 
 // ---------- แถวรายการ ----------
 function row(p) {
-  return `<button type="button" class="row" data-id="${p.k}"><span class="ri c-${pc(p)}">${ic(pc(p))}</span>` +
-    `<span class="rn"><b>${esc(p.n)}</b><small>${p.c.map(c => CAT[c].l).join(' · ')}${p.v ? ' · ' + esc(admTxt(p.a, p.v)) : ''}${inTrip(p.k) ? ' · อยู่ในทริป' : ''}</small></span>` +
+  return `<button type="button" class="row" data-id="${p.k}"><span class="ri c-${pk(p)}">${ic(pk(p))}</span>` +
+    `<span class="rn"><b>${esc(p.n)}</b><small>${p.by === 'priv' ? 'จุดส่วนตัว · ' : ''}${p.c.map(c => CAT[c].l).join(' · ')}${p.v ? ' · ' + esc(admTxt(p.a, p.v)) : ''}${inTrip(p.k) ? ' · อยู่ในทริป' : ''}</small></span>` +
     `<span class="rd"><b>${fmtKm(p.d)}</b><small>กม.</small></span></button>`;
 }
 // ใกล้ฉัน: เฉพาะจุดในระยะ 50 กม. (บั๊ก 3 ในแบบ C: เดิมสร้างรายการทั้งประเทศ 3,344 จุด)
@@ -574,27 +583,42 @@ function driveHtml(p, road) {
 }
 
 // ---------- การ์ดรายละเอียด ----------
-const gmap = p => `https://www.google.com/maps?ftid=${encodeURIComponent(p.pid)}`;
+// จุดจากเพจมีรหัสสถานที่ของ Google (ftid) · จุดที่ผู้ใช้เพิ่ม/จุดส่วนตัวไม่มี → เปิดด้วยพิกัด
+const gmap = p => p.by ? `https://www.google.com/maps/search/?api=1&query=${p.la},${p.lo}` : `https://www.google.com/maps?ftid=${encodeURIComponent(p.pid)}`;
+const RV_KEYS = ['ไฟ', 'น้ำ', 'ห้องน้ำ', 'ที่ทิ้งน้ำเสีย', 'สัตว์เลี้ยงเข้าได้', 'ทางเข้า', 'ราคา']; // ต้องตรงกับ backend/Code.gs
+const rvVal = (k, v) => k === 'ราคา' && /^\d+$/.test(v) ? (+v ? (+v).toLocaleString('th-TH') + ' บาท/คืน' : 'ฟรี') : v;
+function rvHtml(p) {
+  if (p.by === 'priv') return '';
+  const ks = p.rv ? RV_KEYS.filter(k => p.rv[k]) : [];
+  if (!ks.length) return `<section class="rv"><h3>ข้อมูลสำหรับรถบ้าน</h3><p>ยังไม่มีใครเติมไฟ น้ำ ห้องน้ำ ทางเข้า ราคา ของจุดนี้ <button type="button" class="lnk" data-fix="fill">ช่วยเติม</button></p></section>`;
+  return `<section class="rv"><h3>ข้อมูลสำหรับรถบ้าน</h3><dl class="rvl">${ks.map(k => `<dt>${k}</dt><dd>${esc(rvVal(k, p.rv[k]))}</dd>`).join('')}</dl>` +
+    `<p>ผู้ใช้ช่วยกันเติม${p.rt ? ' · ตรวจแล้ว ' + fmtDay(p.rt) : ''} <button type="button" class="lnk" data-fix="fill">เติม/แก้</button></p></section>`;
+}
+function srcHtml(p) {
+  if (p.by === 'priv') return '<p class="src">จุดส่วนตัวจากเจ้าของแอป · เห็นเฉพาะคนที่มีรหัส</p>';
+  if (p.by === 'user') return `<p class="src">ที่มา: ผู้ใช้จอดดีส่งเข้ามา${p.t ? ' · ตรวจแล้ว ' + fmtDay(p.t) : ''}</p>`;
+  return `<p class="src">ที่มา: ${esc(SRC)} (${p.c.map(x => CAT[x].l).join(', ')})</p>`;
+}
+const noteBy = p => p.by === 'priv' ? 'โน้ตจากเจ้าของแอป' : p.by === 'user' ? 'โน้ตจากผู้ส่ง' : 'โน้ตจากเพจ Mitthai 1997';
 // travelmode=driving: ให้ Google คิดเส้นทางแบบรถยนต์เสมอ (ไม่ใส่ Google อาจเลือกมอเตอร์ไซค์ให้ เวลาจะเร็วเกินจริงสำหรับรถบ้าน)
 const gnav = p => `https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=driving`;
 function select(k, fly, keepScroll) {
   const p = byK.get(k); if (!p) return;
   st.sel = k;
   const card = $('#card'), sc = card.scrollTop, c = pc(p);
-  card.className = 'card c-' + c;
+  card.className = 'card c-' + pk(p);
   const cached = routeCache[rKey(p)];
-  const near = p.d < 0.3;
-  card.innerHTML = `<div class="ch"><p class="cc">${ic(c)}<span>${p.c.map(x => CAT[x].l).join(' · ')}</span></p>` +
+  const near = p.d < 0.3, priv = p.by === 'priv';
+  card.innerHTML = `<div class="ch"><p class="cc">${ic(pk(p))}<span>${priv ? 'จุดส่วนตัว · ' : ''}${p.c.map(x => CAT[x].l).join(' · ')}${priv ? ' · เห็นเฉพาะคนมีรหัส' : ''}</span></p>` +
     `<button type="button" class="x" data-close aria-label="ปิดการ์ด">${ic('close')}</button></div>` +
     `<h2>${esc(p.n)}</h2>` + (p.v ? `<p class="adm">${ic('place')}<span>${esc(admTxt(p.a, p.v))}</span></p>` : '') +
     `<div id="drive">${near ? `<p class="cd"><b>อยู่ใกล้คุณมาก</b> (ไม่ถึง 300 ม.)</p>` : driveHtml(p, cached || (navigator.onLine ? undefined : null))}</div>` +
-    (p.no ? `<blockquote class="note"><p>${esc(p.no).replace(/\n+/g, '<br>')}</p><cite>โน้ตจากเพจ Mitthai 1997</cite></blockquote>` : '') +
+    (p.no ? `<blockquote class="note"><p>${esc(p.no).replace(/\n+/g, '<br>')}</p><cite>${noteBy(p)}</cite></blockquote>` : '') +
     `<div class="acts"><a class="b go" href="${gnav(p)}" target="_blank" rel="noopener">${ic('nav')}<span>นำทาง</span></a>` +
     `<a class="b gg" href="${gmap(p)}" target="_blank" rel="noopener">${ic('ext')}<span>ดูบน Google</span></a>` +
     `<button type="button" class="b st" data-star="${p.k}" aria-pressed="${inTrip(p.k)}">${ic('star')}<span>${inTrip(p.k) ? 'อยู่ในทริปแล้ว' : 'เก็บเข้าทริป'}</span></button></div>` +
-    `<section class="rv"><h3>ข้อมูลสำหรับรถบ้าน</h3><p>ยังไม่มีใครเติมไฟ น้ำ ห้องน้ำ ทางเข้า ราคา ของจุดนี้ <button type="button" class="lnk" data-fix="fill">ช่วยเติม</button></p></section>` +
-    `<p class="src">ที่มา: ${esc(SRC)} (${p.c.map(x => CAT[x].l).join(', ')})</p>` +
-    `<p class="rep"><button type="button" class="lnk" data-fix="edit">แก้ข้อมูล</button> <button type="button" class="lnk" data-fix="closed">แจ้งว่าปิดแล้ว</button></p>`;
+    rvHtml(p) + srcHtml(p) +
+    (priv ? '' : `<p class="rep"><button type="button" class="lnk" data-fix="edit">แก้ข้อมูล</button> <button type="button" class="lnk" data-fix="closed">แจ้งว่าปิดแล้ว</button></p>`);
   card.hidden = false; document.body.classList.add('carded');
   if (keepScroll) card.scrollTop = sc; else card.scrollTop = 0;
   if (!near && !cached && navigator.onLine) askRoad(p).then(v => { if (st.sel === k && $('#drive')) $('#drive').innerHTML = driveHtml(p, v && v.km ? v : null); });
@@ -638,7 +662,7 @@ function navLinks(ks) {
 }
 // แถวในทริป: ไม่โชว์ระยะจากฉัน (สับสนกับระยะระหว่างจุด) — โชว์ระยะจากจุดก่อนหน้าแทน
 function tripRow(p) {
-  return `<button type="button" class="row" data-id="${p.k}"><span class="ri c-${pc(p)}">${ic(pc(p))}</span>` +
+  return `<button type="button" class="row" data-id="${p.k}"><span class="ri c-${pk(p)}">${ic(pk(p))}</span>` +
     `<span class="rn"><b>${esc(p.n)}</b><small>${p.c.map(c => CAT[c].l).join(' · ')}${p.v ? ' · ' + esc(admTxt(p.a, p.v)) : ''}</small></span></button>`;
 }
 function renderTrip() {
@@ -720,6 +744,7 @@ function openSheet(id) {
   document.querySelectorAll('.sheet').forEach(s => { s.hidden = s.id !== id; });
   scrim.hidden = false; lastFocus = document.activeElement;
   if (id === 'ai') aiUpdate();
+  if (id === 'key') renderKey();
   const h = $('#' + id).querySelector('h2'); if (h) h.focus();
 }
 function closeSheet() {
@@ -730,6 +755,7 @@ scrim.onclick = closeSheet;
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!scrim.hidden) closeSheet(); else if (st.sel !== null) closeCard(); } });
 document.addEventListener('click', e => {
   if (e.target.closest('.sheet [data-x]')) return closeSheet();
+  if (e.target.closest('[data-addpt]')) return openAdd(false);
   const o = e.target.closest('[data-open]'); if (o) openSheet(o.dataset.open);
 });
 const head = (t, sub) => `<div class="sh"><h2 tabindex="-1">${t}</h2><button type="button" class="x" data-x aria-label="ปิด">${ic('close')}</button></div>${sub ? `<p class="sub">${sub}</p>` : ''}`;
@@ -745,10 +771,11 @@ $('#ai').innerHTML = head('ถาม AI', 'แอปเตรียมคำถ�
   `<a class="b" id="aigpt" target="_blank" rel="noopener">${ic('ext')}<span>เปิด ChatGPT</span></a>` +
   `<a class="b" href="https://gemini.google.com/app" target="_blank" rel="noopener">${ic('ext')}<span>เปิด Gemini</span></a></div>` +
   `<p class="hint">Gemini ยังรับคำถามจากลิงก์ไม่ได้ ให้กดคัดลอกก่อน แล้ววางในช่องแชท</p>` +
-  `<button type="button" class="keyrow" data-key>${ic('key')}<span><b>ใส่รหัสครอบครัว</b><small>สำหรับคนในครอบครัว ใช้ AI ในแอปได้เลย (รุ่นถัดไป)</small></span></button>`;
+  `<button type="button" class="keyrow" data-key>${ic('key')}<span><b>รหัสของฉัน</b><small>คนที่ได้รหัสจากเจ้าของแอป เห็นจุดส่วนตัว · ถาม AI ในแอปได้เลย (รุ่นถัดไป)</small></span></button>`;
 function aiText() {
   if (!PTS.length) return '';
-  const near = visible().sort((a, b) => a.d - b.d).slice(0, 12);
+  // จุดส่วนตัว (เช่น บ้านเพื่อน) ไม่ส่งออกไปให้ AI ภายนอก
+  const near = visible().filter(p => p.by !== 'priv').sort((a, b) => a.d - b.d).slice(0, 12);
   const area = meShort() || (near[0] && near[0].v ? admTxt(near[0].a, near[0].v) : 'ประเทศไทย');
   const ll = $('#aill').checked ? ` (พิกัด ${me.la.toFixed(5)}, ${me.lo.toFixed(5)})` : '';
   return `ฉันเดินทางด้วยรถบ้าน/คาร์แคมป์ ตอนนี้อยู่แถว${area}${ll}\n` +
@@ -768,41 +795,303 @@ $('#ai').addEventListener('click', e => {
 $('#ai').addEventListener('input', aiUpdate);
 $('#ai').addEventListener('change', aiUpdate);
 
-$('#key').innerHTML = head('รหัสครอบครัว', 'คนในครอบครัวใส่รหัสครั้งเดียว แอปจำไว้ แล้วถาม AI ในแอปได้เลยไม่ต้องสลับไปแอปอื่น') +
-  `<form id="keyf" novalidate><label for="kc">รหัสครอบครัว</label><input id="kc" autocomplete="off" placeholder="เช่น ABCD-1234">` +
-  `<p class="err" id="kerr" hidden></p><button class="b go" type="submit">${ic('key')}<span>ใช้รหัสนี้</span></button></form>` +
-  `<p class="hint">ระบบ AI ครอบครัวจะเปิดในรุ่นถัดไป</p>`;
-$('#keyf').addEventListener('submit', e => {
+// ---------- ตัวรับข้อมูล: ตาราง Google Sheets "จอดดี ข้อมูล" ผ่าน Apps Script (backend/Code.gs) ----------
+// GET ?a=pub = ข้อมูลที่เจ้าของอนุมัติแล้ว (ทุกคนเห็น) · POST {a:'me'} ตรวจรหัส + ส่งจุดส่วนตัว · POST {a:'send'} รับฟอร์ม
+// รหัสส่งในเนื้อข้อความ ไม่อยู่ในลิงก์ · ผลทั้งหมดเก็บไว้ในเครื่อง ใช้ตอนไม่มีเน็ตได้
+const API_URL = '';
+// ทดสอบในเครื่อง: ตั้ง localStorage jd_api_test = ลิงก์ตัวรับข้อมูลจำลอง (tools/gas-local.js) — ใช้ได้เฉพาะ 127.0.0.1/localhost
+const API = (/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(location.href) && localStorage.getItem('jd_api_test')) || API_URL;
+const PK = 'jd_pub_v1', KK = 'jd_key_v1', KGONE = 'jd_key_gone_v1', NICK = 'jd_nick';
+const OV = { pub: store.get(PK), key: store.get(KK) };
+const isOwner = () => !!(OV.key && OV.key.role === 'owner');
+const ymdDate = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+const fmtDay = s => ymdDate(s).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+const daysLeft = s => { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((ymdDate(s) - t) / 864e5); };
+async function api(body) {
+  if (!API) throw new Error('noapi');
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 25000); // Apps Script ตื่นช้าได้หลายวินาที
+  try {
+    // ส่งเป็นข้อความธรรมดา (text/plain) → เบราว์เซอร์ส่งได้เลย ไม่ต้องขออนุญาตข้ามเว็บก่อน (Apps Script ตอบขั้นนั้นไม่ได้)
+    const r = body ? await fetch(API, { method: 'POST', body: JSON.stringify(body), signal: ctl.signal })
+      : await fetch(API + '?a=pub', { signal: ctl.signal });
+    if (!r.ok) throw new Error('http ' + r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+function busy(btn, txt) {
+  if (txt) { btn.dataset.t = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span>${txt}</span>`; }
+  else if (btn.dataset.t) { btn.disabled = false; btn.innerHTML = btn.dataset.t; }
+}
+
+// รวมข้อมูล: จุดตั้งต้น + ที่อนุมัติแล้ว (จุดใหม่ / เติม / แก้ / ปิด) + จุดส่วนตัว → PTS ใหม่ แล้ววาดทุกหน้าใหม่
+function rebuild() {
+  const pub = OV.pub || {}, key = OV.key, closed = new Set(pub.closed || []), fix = new Map();
+  for (const f of pub.fix || []) { // เรียงตามเวลาในตาราง → อันหลังทับอันก่อน
+    const o = fix.get(f.id) || {};
+    if (f.rv && Object.keys(f.rv).length) { o.rv = Object.assign(o.rv || {}, f.rv); o.rt = f.t; }
+    if (f.n) o.n = f.n;
+    if (f.la != null && f.lo != null) { o.la = f.la; o.lo = f.lo; o.moved = 1; }
+    if (f.c && CAT[f.c]) o.c = [f.c];
+    fix.set(f.id, o);
+  }
+  const list = BASE.slice();
+  for (const a of pub.add || []) if (CAT[a.c]) list.push({ pid: a.id, n: a.n, la: a.la, lo: a.lo, c: [a.c], a: '', v: '', no: a.no || '', by: 'user', t: a.t, rv: a.rv && Object.keys(a.rv).length ? a.rv : null, rt: a.t });
+  if (key && key.priv) for (const x of key.priv) list.push({ pid: 'pv-' + x.id, n: x.n, la: x.la, lo: x.lo, c: [CAT[x.c] ? x.c : 'sleep'], a: '', v: '', no: x.no || '', by: 'priv' });
+  const selPid = st.sel != null && byK.get(st.sel) ? byK.get(st.sel).pid : null;
+  PTS = list.filter(b => !closed.has(b.pid)).map((b, k) => {
+    const f = fix.get(b.pid), p = Object.assign({}, b, f || {}, { k, d: 0 });
+    if (f && f.rv && b.rv) p.rv = Object.assign({}, b.rv, f.rv);
+    if (GEO && (!p.v || p.moved)) { const d = whereIs(p.la, p.lo); p.a = d ? d.amp : ''; p.v = d ? d.pro : ''; }
+    p.nl = p.n.toLowerCase();
+    return p;
+  });
+  byK = new Map(PTS.map(p => [p.k, p])); byPid = new Map(PTS.map(p => [p.pid, p]));
+  const pubPts = PTS.filter(p => p.by !== 'priv');
+  TOTAL = pubPts.length; CNT = {};
+  for (const p of pubPts) for (const c of p.c) CNT[c] = (CNT[c] || 0) + 1;
+  for (const m of markers.values()) m.remove();
+  markers.clear();
+  recalc(true);
+  st.sel = selPid && byPid.has(selPid) ? byPid.get(selPid).k : null;
+  renderChips(); renderNear(); renderTrip(); renderAbout(); aiUpdate();
+  if (st.sel != null) select(st.sel, false, true); else if (!$('#card').hidden) closeCard();
+  draw();
+}
+
+// ข้อมูลที่อนุมัติแล้ว: ถามใหม่เมื่อเปิดแอป/กลับมามีเน็ต (ไม่เกินทุก 10 นาที) · ไม่มีเน็ต = ใช้ชุดที่เก็บไว้
+let pubBusy = false;
+async function syncPub(force) {
+  if (!API || !navigator.onLine || pubBusy) return;
+  if (!force && OV.pub && Date.now() - (OV.pub.got || 0) < 600e3) return;
+  pubBusy = true;
+  try {
+    const j = await api(null);
+    if (!j || !j.ok) return;
+    const sig = o => JSON.stringify(o ? [o.add, o.fix, o.closed] : null), changed = sig(j) !== sig(OV.pub);
+    j.got = Date.now(); OV.pub = j; store.set(PK, j);
+    if (changed && BASE.length) rebuild();
+  } catch (e) { /* ไม่มีเน็ต/ระบบช้า → ใช้ของในเครื่องต่อ */ } finally { pubBusy = false; }
+}
+
+// ---------- รหัสของฉัน ----------
+// เก็บในเครื่อง: { code, who, until, role, priv, t } · เช็กใหม่ทุกครั้งที่มีเน็ต (ไม่เกินทุก 10 นาที)
+// รหัสหมดอายุ/ถูกลบจากตาราง → ลบจุดส่วนตัวออกจากเครื่องนี้ทันทีที่เช็กได้
+const normCode = s => { let v = s.toUpperCase().replace(/\s+/g, ''); if (/^[A-Z0-9]{8}$|^[A-Z0-9]{12}$/.test(v)) v = v.match(/.{4}/g).join('-'); return v; };
+async function checkKey(code, manual) {
+  if (!API) return { r: 'noapi' };
+  if (!navigator.onLine) return { r: 'net' };
+  let j;
+  try { j = await api({ a: 'me', code }); } catch (e) { return { r: 'net' }; }
+  if (j && j.ok) {
+    OV.key = { code, who: j.who || '', until: j.until || '', role: j.role === 'owner' ? 'owner' : 'view', priv: Array.isArray(j.priv) ? j.priv : [], t: Date.now() };
+    store.set(KK, OV.key); store.set(KGONE, null);
+    rebuild();
+    return { r: 'ok' };
+  }
+  const why = j && ['bad', 'expired', 'busy'].includes(j.why) ? j.why : 'net';
+  if (!manual && (why === 'bad' || why === 'expired')) dropKey(why, j.until);
+  return { r: why, until: j && j.until };
+}
+function dropKey(why, until) {
+  store.set(KGONE, { code: OV.key ? OV.key.code : '', why, until: until || '' });
+  OV.key = null; store.set(KK, null);
+  rebuild(); renderKey();
+  toast(why === 'expired' ? 'รหัสหมดอายุแล้ว ลบจุดส่วนตัวออกจากเครื่องนี้แล้ว' : 'รหัสใช้ไม่ได้แล้ว ลบจุดส่วนตัวออกจากเครื่องนี้แล้ว');
+}
+let keyBusy = false;
+async function refreshKey(force) {
+  if (!OV.key || keyBusy || (!force && Date.now() - (OV.key.t || 0) < 600e3)) return;
+  keyBusy = true;
+  try { const r = await checkKey(OV.key.code, false); if (r.r === 'ok' && !$('#key').hidden) renderKey(); } finally { keyBusy = false; }
+}
+function renderKey() {
+  const k = OV.key, gone = store.get(KGONE);
+  let box = '';
+  if (k) {
+    const left = k.until ? daysLeft(k.until) : null, ps = PTS.filter(p => p.by === 'priv');
+    box = `<div class="kok"><p class="kh">${ic('ok')}<span>ใช้รหัสนี้อยู่</span></p><dl class="kv">` +
+      `<dt>รหัส</dt><dd>${esc(k.code)}</dd><dt>รหัสของ</dt><dd>${esc(k.who)}</dd>` +
+      `<dt>ใช้ได้ถึง</dt><dd>${k.until ? fmtDay(k.until) + ` <small>(${left > 0 ? 'อีก ' + left + ' วัน' : 'วันสุดท้าย'})</small>` : 'ไม่หมดอายุ'}</dd>` +
+      `<dt>เปิดให้เห็น</dt><dd>จุดส่วนตัว ${ps.length} จุด</dd>` +
+      (k.role === 'owner' ? `<dt>สิทธิ์</dt><dd>เจ้าของแอป · เพิ่มจุดขึ้นแอปทันที</dd>` : '') + `</dl>` +
+      (ps.length ? `<ul class="kp">${ps.map(p => `<li><button type="button" class="lnk" data-go="${p.k}">${esc(p.n)}</button><small>${p.v ? esc(admTxt(p.a, p.v)) : ''}</small></li>`).join('')}</ul>` : '') + `</div>`;
+  } else if (gone) {
+    box = `<div class="kgone"><b>รหัส ${esc(gone.code || '')} ${gone.why === 'expired' ? 'หมดอายุแล้ว' + (gone.until ? ' (' + fmtDay(gone.until) + ')' : '') : 'ใช้ไม่ได้แล้ว'}</b>` +
+      `<span>ลบจุดส่วนตัวออกจากเครื่องนี้แล้ว ถ้าต้องใช้ต่อ ขอรหัสใหม่จากเจ้าของแอป</span></div>`;
+  }
+  $('#key').innerHTML = head('รหัสของฉัน', k ? '' : 'ใส่รหัสที่ได้จากเจ้าของแอปครั้งเดียว แอปจำไว้ แล้วจะเห็นจุดส่วนตัวบนแผนที่ (หมุดกุญแจทอง)') + box +
+    `<form id="keyf" novalidate><label for="kc">${k ? 'เปลี่ยนเป็นรหัสอื่น' : 'รหัส'}</label>` +
+    `<input id="kc" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="เช่น ABCD-1234">` +
+    `<p class="err" id="kerr" hidden></p><button class="b go" type="submit">${ic('key')}<span>ใช้รหัสนี้</span></button></form>` +
+    (k ? `<button type="button" class="b kout" id="kout">${ic('close')}<span>เอารหัสออกจากเครื่องนี้</span></button>` : '') +
+    `<p class="hint">รหัสส่งไปตรวจที่ระบบของเจ้าของแอปเท่านั้น · จุดส่วนตัวเก็บในเครื่องนี้ ใช้ได้แม้ไม่มีเน็ต · ถาม AI ในแอปด้วยรหัส จะเปิดในรุ่นถัดไป</p>`;
+}
+$('#key').addEventListener('submit', async e => {
   e.preventDefault();
-  const v = $('#kc').value.trim(), err = $('#kerr');
-  err.hidden = false;
-  err.textContent = !v ? 'ยังไม่ได้ใส่รหัส ใส่รหัสที่ได้จากเจ้าของแอป' : v.length < 6 ? 'รหัสสั้นเกินไป ต้องมีอย่างน้อย 6 ตัวอักษร' : 'รุ่นนี้ยังตรวจรหัสไม่ได้ ระบบนี้จะเปิดในรุ่นถัดไป';
+  const err = $('#kerr'), btn = e.target.querySelector('[type=submit]'), v = normCode($('#kc').value.trim());
+  const say = m => { err.hidden = false; err.textContent = m; };
+  if (!v) return say('ยังไม่ได้ใส่รหัส ใส่รหัสที่ได้จากเจ้าของแอป');
+  if (v.replace(/-/g, '').length < 6) return say('รหัสสั้นเกินไป ต้องมีอย่างน้อย 6 ตัวอักษร');
+  if (!API) return say('ระบบตรวจรหัสยังไม่เปิด ลองใหม่ภายหลัง');
+  if (!navigator.onLine) return say('ไม่มีเน็ต ต้องมีเน็ตตอนใส่รหัสครั้งแรก');
+  err.hidden = true; busy(btn, 'กำลังตรวจรหัส…');
+  const r = await checkKey(v, true);
+  busy(btn);
+  if (r.r === 'ok') { renderKey(); $('#key h2').focus(); return toast(`ใช้รหัสได้ · เห็นจุดส่วนตัว ${OV.key.priv.length} จุด`); }
+  say(r.r === 'bad' ? 'ไม่พบรหัสนี้ ตรวจตัวอักษรอีกครั้ง (พิมพ์เล็กหรือใหญ่ก็ได้)'
+    : r.r === 'expired' ? `รหัสนี้หมดอายุแล้ว${r.until ? ' (' + fmtDay(r.until) + ')' : ''} ขอรหัสใหม่จากเจ้าของแอป`
+      : r.r === 'busy' ? 'มีการลองรหัสผิดหลายครั้งเกินไป รอ 10 นาทีแล้วลองใหม่'
+        : 'ติดต่อระบบไม่ได้ ลองใหม่อีกครั้ง');
+});
+$('#key').addEventListener('click', e => {
+  const g = e.target.closest('[data-go]');
+  if (g) { closeSheet(); setView('map'); return select(+g.dataset.go, true); }
+  if (e.target.closest('#kout')) {
+    const old = OV.key;
+    OV.key = null; store.set(KK, null); rebuild(); renderKey(); $('#key h2').focus();
+    toast('เอารหัสออกแล้ว · จุดส่วนตัวหายจากเครื่องนี้', 'เอากลับคืน', () => { OV.key = old; store.set(KK, old); rebuild(); if (!$('#key').hidden) renderKey(); });
+  }
 });
 
+// ส่งฟอร์มเข้าตาราง · คืนผลเมื่อสำเร็จ ไม่สำเร็จ = เขียนเหตุผลในช่อง err แล้วคืน null (ข้อมูลที่กรอกยังอยู่ในแผ่น)
+async function send(q, btn, err) {
+  const say = m => { err.hidden = false; err.textContent = m; return null; };
+  err.hidden = true;
+  if (!API) return say('ระบบรับข้อมูลยังไม่เปิด ลองใหม่ภายหลัง');
+  if (!navigator.onLine) return say('ไม่มีเน็ต ส่งตอนนี้ไม่ได้ ข้อมูลที่กรอกยังอยู่ ลองส่งใหม่เมื่อมีสัญญาณ');
+  const body = Object.assign({ a: 'send' }, q);
+  if (isOwner()) body.code = OV.key.code; // รหัสส่งเฉพาะของเจ้าของ (ขึ้นทันที) · รหัสดูอย่างเดียวไม่ต้องส่ง
+  if (q.nick) store.set(NICK, q.nick);
+  busy(btn, 'กำลังส่ง…');
+  let j = null;
+  try { j = await api(body); } catch (x) { j = null; }
+  busy(btn);
+  if (j && j.ok) return j;
+  return say(!j ? 'ส่งไม่สำเร็จ ติดต่อระบบไม่ได้ ลองใหม่อีกครั้ง' : j.why === 'fields' ? 'ข้อมูลไม่ครบหรือไม่ถูกต้อง ตรวจชื่อ ตำแหน่ง และหมวดอีกครั้ง' : 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง');
+}
+const hpInput = id => `<input class="vh" id="${id}" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">`; // ช่องดักบอท คนไม่เห็น
+const nickInput = id => `<label for="${id}">ชื่อเล่น (ไม่ใส่ก็ได้)</label><input id="${id}" autocomplete="nickname" maxlength="40" value="${esc(store.get(NICK) || '')}">`;
+
+// ---------- เติม / แก้ / แจ้งปิด ----------
+let fixP = null, fixMode = '';
 function openFix(mode) {
-  const p = byK.get(st.sel);
+  const p = byK.get(st.sel); if (!p) return;
+  fixP = p; fixMode = mode;
+  const own = isOwner(), rv = p.rv || {};
   const title = { fill: 'เติมข้อมูลรถบ้าน', edit: 'แก้ข้อมูลจุดนี้', closed: 'แจ้งว่าปิดแล้ว' }[mode];
-  const yn = (id, l) => `<fieldset class="yn"><legend>${l}</legend>${['มี', 'ไม่มี', 'ไม่แน่ใจ'].map((o, k) => `<label><input type="radio" name="${id}" value="${o}" ${k === 2 ? 'checked' : ''}><span>${o}</span></label>`).join('')}</fieldset>`;
-  $('#fix').innerHTML = head(title, esc(p.n)) + `<form id="fixf" novalidate>` +
+  const yn = (id, l) => `<fieldset class="yn"><legend>${l}</legend>${['มี', 'ไม่มี', 'ไม่แน่ใจ'].map(o => `<label><input type="radio" name="${id}" value="${o}" ${(rv[l] || 'ไม่แน่ใจ') === o ? 'checked' : ''}><span>${o}</span></label>`).join('')}</fieldset>`;
+  const ways = ['ลาดยาง/ปูน ไม่ชัน', 'ลาดยาง/ปูน ชัน', 'ดิน ไม่ชัน', 'ดิน ชัน'];
+  const btnTxt = !own ? 'ส่งให้เจ้าของแอปตรวจ' : mode === 'edit' ? 'ส่งเข้าตาราง' : mode === 'closed' ? 'ซ่อนจุดนี้จากแอป' : 'บันทึก ขึ้นแอปเลย';
+  $('#fix').innerHTML = head(title, esc(p.n)) +
+    (own && mode !== 'edit' ? `<p class="owner">${ic('key')}<span>โหมดเจ้าของ · บันทึกแล้วขึ้นแอปทันที ไม่ต้องอนุมัติ</span></p>` : '') +
+    `<form id="fixf" novalidate>` +
     (mode === 'fill' ? yn('f1', 'ไฟ') + yn('f2', 'น้ำ') + yn('f3', 'ห้องน้ำ') + yn('f4', 'ที่ทิ้งน้ำเสีย') + yn('f5', 'สัตว์เลี้ยงเข้าได้') +
-      `<label for="f6">ทางเข้า</label><select id="f6"><option value="">ไม่แน่ใจ</option><option>ลาดยาง/ปูน ไม่ชัน</option><option>ลาดยาง/ปูน ชัน</option><option>ดิน ไม่ชัน</option><option>ดิน ชัน</option></select>` +
-      `<label for="f7">ราคา (บาทต่อคืน · ฟรีใส่ 0)</label><input id="f7" inputmode="numeric" placeholder="เช่น 100">` : '') +
-    (mode !== 'fill' ? `<label for="f8">${mode === 'closed' ? 'รู้ได้อย่างไรว่าปิด' : 'อะไรไม่ถูกต้อง'}</label><textarea id="f8" rows="3"></textarea>` : '') +
-    `<label for="f9">ชื่อเล่น (ไม่ใส่ก็ได้)</label><input id="f9" autocomplete="nickname" maxlength="40">` +
-    `<p class="err" id="ferr" hidden></p><button class="b go" type="submit">${ic('send')}<span>ส่งให้ทีมงานตรวจ</span></button></form>` +
-    `<p class="hint">ข้อมูลจะขึ้นแอปหลังเจ้าของอนุมัติ · รุ่นต้นแบบนี้ยังไม่ส่งจริง (ระบบรับข้อมูลทำในขั้นถัดไป)</p>`;
+      `<label for="f6">ทางเข้า</label><select id="f6"><option value="">ไม่แน่ใจ</option>${ways.map(w => `<option ${rv['ทางเข้า'] === w ? 'selected' : ''}>${w}</option>`).join('')}</select>` +
+      `<label for="f7">ราคา (บาทต่อคืน · ฟรีใส่ 0)</label><input id="f7" inputmode="numeric" placeholder="เช่น 100" value="${esc(rv['ราคา'] || '')}">` : '') +
+    (mode !== 'fill' ? `<label for="f8">${mode === 'closed' ? 'รู้ได้อย่างไรว่าปิด' : 'อะไรไม่ถูกต้อง ควรแก้เป็นอะไร'}</label><textarea id="f8" rows="3" maxlength="500"></textarea>` : '') +
+    (own ? '' : nickInput('f9')) + hpInput('fhp') +
+    `<p class="err" id="ferr" hidden></p><button class="b go" type="submit">${ic(own && mode !== 'edit' ? 'ok' : 'send')}<span>${btnTxt}</span></button></form>` +
+    `<p class="hint">${!own ? 'ข้อมูลจะขึ้นแอปหลังเจ้าของแอปตรวจแล้ว · ไม่ต้องสมัครสมาชิก'
+      : mode === 'edit' ? 'เจ้าของ: เรื่องนี้ไปอยู่แท็บ "ส่งเข้ามา" สถานะ "รอ" — แก้ชื่อ/ตำแหน่ง/หมวดในแถวนั้นของตาราง แล้วเปลี่ยนสถานะเป็น "อนุมัติ"'
+        : mode === 'closed' ? 'จุดนี้จะหายจากแอปของทุกคน · เอากลับคืนได้ในตาราง (เปลี่ยนสถานะแถวนั้นเป็น "ไม่อนุมัติ")' : 'ขึ้นแอปของทุกคนทันที'}</p>`;
   openSheet('fix');
 }
-document.addEventListener('submit', e => {
-  if (e.target.id !== 'fixf') return;
+$('#fix').addEventListener('submit', async e => {
   e.preventDefault();
-  const err = $('#ferr'), price = $('#f7'), why = $('#f8');
-  let m = '';
-  if (price && price.value.trim() && !/^\d{1,5}$/.test(price.value.trim())) m = 'ราคาใส่เป็นตัวเลขบาท เช่น 100 หรือ 0 ถ้าฟรี';
-  if (why && why.value.trim().length < 5) m = 'เล่าเพิ่มอีกนิด อย่างน้อย 5 ตัวอักษร ทีมงานจะได้ตรวจถูก';
-  if (m) { err.hidden = false; err.textContent = m; return; }
-  closeSheet(); toast('รุ่นต้นแบบ: ยังไม่ส่งจริง ระบบรับข้อมูลจะเปิดในขั้นถัดไป');
+  const p = fixP, mode = fixMode, err = $('#ferr'), price = $('#f7'), why = $('#f8');
+  const say = m => { err.hidden = false; err.textContent = m; };
+  const rv = {};
+  if (mode === 'fill') {
+    ['ไฟ', 'น้ำ', 'ห้องน้ำ', 'ที่ทิ้งน้ำเสีย', 'สัตว์เลี้ยงเข้าได้'].forEach((l, i) => { const o = $(`#fixf input[name=f${i + 1}]:checked`); if (o && o.value !== 'ไม่แน่ใจ') rv[l] = o.value; });
+    if ($('#f6').value) rv['ทางเข้า'] = $('#f6').value;
+    if (price.value.trim()) rv['ราคา'] = price.value.trim();
+  }
+  if (price && price.value.trim() && !/^\d{1,5}$/.test(price.value.trim())) return say('ราคาใส่เป็นตัวเลขบาท เช่น 100 หรือ 0 ถ้าฟรี');
+  if (mode === 'fill' && !Object.keys(rv).length) return say('ยังไม่ได้เลือกอะไร เลือกอย่างน้อย 1 ข้อ (ข้อที่ไม่รู้ปล่อยเป็น "ไม่แน่ใจ" ได้)');
+  if (why && why.value.trim().length < 5) return say('เล่าเพิ่มอีกนิด อย่างน้อย 5 ตัวอักษร เจ้าของแอปจะได้ตรวจถูก');
+  const r = await send({ kind: mode, id: p.pid, n: p.n, rv, no: why ? why.value.trim() : '', nick: $('#f9') ? $('#f9').value.trim() : '', hp: $('#fhp').value }, e.target.querySelector('[type=submit]'), err);
+  if (!r) return;
+  closeSheet();
+  if (r.live) { await syncPub(true); toast(mode === 'closed' ? 'ซ่อนจุดนี้จากแอปแล้ว' : 'บันทึกแล้ว ขึ้นแอปแล้ว'); }
+  else toast(isOwner() ? 'ส่งเข้าตารางแล้ว · แก้ในตารางแล้วกดอนุมัติ' : 'ส่งแล้ว ขอบคุณที่ช่วยกัน · ขึ้นแอปหลังเจ้าของแอปตรวจ');
 });
+
+// ---------- เพิ่มจุดใหม่ ----------
+// เลือกตำแหน่ง 3 ทาง: ตำแหน่งของฉัน · แตะบนแผนที่ · วางพิกัด/ลิงก์ Google Maps
+// เจ้าของ (รหัสเจ้าของ) = ขึ้นทันที + เลือกได้ว่า "ทุกคน" หรือ "เฉพาะคนมีรหัส" (จุดส่วนตัว)
+const add = { la: null, lo: null, how: '', n: '', c: '', no: '', vis: '' };
+function setAddLL(la, lo, how) { Object.assign(add, { la: +la.toFixed(6), lo: +lo.toFixed(6), how }); if (!$('#add').hidden) $('#aloc').innerHTML = addLocHtml(); }
+function openAdd(keep) {
+  if (!keep) {
+    Object.assign(add, { la: null, lo: null, how: '', n: '', no: '', vis: '', c: st.on.size === 1 ? [...st.on][0] : 'sleep' });
+    if (me.src === 'gps') setAddLL(me.la, me.lo, 'me');
+  }
+  renderAdd(); openSheet('add');
+}
+function addLocHtml() {
+  if (add.la == null) return '<p class="aloc none">ยังไม่ได้เลือกตำแหน่ง</p>';
+  const d = whereIs(add.la, add.lo);
+  const near = PTS.map(p => [p, km(add.la, add.lo, p.la, p.lo)]).filter(x => x[1] < 0.15).sort((a, b) => a[1] - b[1])[0];
+  return `<p class="aloc"><b>${add.la.toFixed(5)}, ${add.lo.toFixed(5)}</b><span>${d ? esc(admTxt(d.amp, d.pro)) : ''}</span>` +
+    `<small>${{ me: 'ตำแหน่งของฉันตอนนี้', tap: 'แตะบนแผนที่', paste: 'จากพิกัด/ลิงก์ที่วาง' }[add.how] || ''}</small></p>` +
+    (near ? `<p class="hint">ใกล้ ๆ มี "${esc(near[0].n)}" อยู่แล้ว (${Math.round(near[1] * 1000)} ม.) ถ้าเป็นที่เดียวกัน ใช้ "แก้ข้อมูล" หรือ "ช่วยเติม" ในการ์ดของจุดนั้นแทน</p>` : '');
+}
+const addBtnTxt = () => !isOwner() ? 'ส่งให้เจ้าของแอปตรวจ' : add.vis === 'priv' ? 'บันทึกเป็นจุดส่วนตัว' : 'บันทึก ขึ้นแอปเลย';
+function renderAdd() {
+  const own = isOwner();
+  $('#add').innerHTML = head('เพิ่มจุดใหม่', own ? '' : 'บอกจุดที่คุณรู้จักให้คนเดินทางด้วยกัน เจ้าของแอปตรวจแล้วจะขึ้นแอปให้ทุกคน') +
+    (own ? `<p class="owner">${ic('key')}<span>โหมดเจ้าของ · บันทึกแล้วขึ้นแอปทันที ไม่ต้องอนุมัติ</span></p>` : '') +
+    `<form id="addf" novalidate><fieldset class="fs"><legend>ตำแหน่ง</legend><div id="aloc">${addLocHtml()}</div>` +
+    `<div class="acts al"><button type="button" class="b" id="aame" ${me.src === 'sample' ? 'disabled' : ''}>${ic('nav')}<span>ตำแหน่งของฉัน</span></button>` +
+    `<button type="button" class="b" id="aatap">${ic('place')}<span>แตะบนแผนที่</span></button></div>` +
+    `<label for="aall">หรือวางพิกัด / ลิงก์จาก Google Maps</label><input id="aall" autocomplete="off" inputmode="url" placeholder="เช่น 13.6588, 100.6182"></fieldset>` +
+    `<label for="aan">ชื่อจุด</label><input id="aan" maxlength="120" autocomplete="off" value="${esc(add.n)}">` +
+    `<fieldset class="yn"><legend>หมวด</legend>${CATS.map(c => `<label><input type="radio" name="aac" value="${c}" ${add.c === c ? 'checked' : ''}><span>${CAT[c].t}</span></label>`).join('')}</fieldset>` +
+    (own ? `<fieldset class="vis"><legend>ใครเห็นจุดนี้</legend>` +
+      `<label><input type="radio" name="aav" value="pub" ${add.vis === 'pub' ? 'checked' : ''}><span><b>ทุกคน</b><small>ขึ้นแผนที่สาธารณะ</small></span></label>` +
+      `<label><input type="radio" name="aav" value="priv" ${add.vis === 'priv' ? 'checked' : ''}><span><b>เฉพาะคนมีรหัส</b><small>จุดส่วนตัว</small></span></label></fieldset>` : '') +
+    `<label for="aano">รายละเอียด (ไม่ใส่ก็ได้)</label><textarea id="aano" rows="3" maxlength="500" placeholder="เช่น จอดได้กี่คัน มีไฟ น้ำ ห้องน้ำไหม ค่าจอดเท่าไร">${esc(add.no)}</textarea>` +
+    (own ? '' : nickInput('aank')) + hpInput('aahp') +
+    `<p class="err" id="aerr" hidden></p><button class="b go" type="submit">${ic(own ? 'ok' : 'send')}<span id="aabt">${addBtnTxt()}</span></button></form>` +
+    (own ? '' : `<p class="hint">ไม่ต้องสมัครสมาชิก · ข้อมูลที่ส่ง (ชื่อจุด ตำแหน่ง รายละเอียด ชื่อเล่น) ไปเก็บในตารางของเจ้าของแอป และจะเปิดให้ทุกคนเห็นเมื่อตรวจแล้ว</p>`);
+}
+$('#add').addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'aan') add.n = t.value;
+  if (t.id === 'aano') add.no = t.value;
+  if (t.name === 'aac') add.c = t.value;
+  if (t.name === 'aav') { add.vis = t.value; $('#aabt').textContent = addBtnTxt(); }
+  if (t.id === 'aall') { const ll = parseLL(t.value.trim()); if (ll && inTH(ll[0], ll[1])) setAddLL(ll[0], ll[1], 'paste'); }
+});
+$('#add').addEventListener('click', e => {
+  if (e.target.closest('#aame')) setAddLL(me.la, me.lo, 'me');
+  if (e.target.closest('#aatap')) {
+    closeSheet(); setView('map'); closeCard(); picking = 'add'; map.getContainer().style.cursor = 'crosshair';
+    toast('แตะบนแผนที่ตรงจุดที่จะเพิ่ม (ซูม/ลากหาได้ก่อน)');
+  }
+});
+$('#add').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err = $('#aerr'), own = isOwner(), raw = $('#aall').value.trim();
+  const say = m => { err.hidden = false; err.textContent = m; };
+  if (raw) {
+    const ll = parseLL(raw);
+    if (!ll) return say(/goo\.gl|g\.co/.test(raw) ? 'ลิงก์ย่อแบบนี้อ่านพิกัดไม่ได้ ให้คัดลอกตัวเลขพิกัดมาวางแทน' : 'อ่านพิกัดที่วางไม่ได้ ตัวอย่างที่ใช้ได้: 13.6588, 100.6182');
+    if (!inTH(ll[0], ll[1])) return say('พิกัดที่วางไม่ได้อยู่ในไทย ตรวจว่าไม่ได้สลับตัวเลข (ตัวแรกควรอยู่ราว 5–21)');
+  }
+  if (add.la == null) return say('ยังไม่ได้เลือกตำแหน่ง กด "ตำแหน่งของฉัน" หรือ "แตะบนแผนที่" หรือวางพิกัด');
+  if (add.n.trim().length < 3) return say('ใส่ชื่อจุดอย่างน้อย 3 ตัวอักษร');
+  if (!add.c) return say('เลือกหมวดของจุดนี้');
+  if (own && !add.vis) return say('เลือกว่าใครเห็นจุดนี้: ทุกคน หรือ เฉพาะคนมีรหัส');
+  const r = await send({ kind: 'add', n: add.n.trim(), la: add.la, lo: add.lo, c: add.c, no: add.no.trim(), nick: $('#aank') ? $('#aank').value.trim() : '', priv: own && add.vis === 'priv', hp: $('#aahp').value },
+    e.target.querySelector('[type=submit]'), err);
+  if (!r) return;
+  closeSheet(); Object.assign(add, { la: null, lo: null, n: '', no: '', vis: '' });
+  if (r.priv) { await refreshKey(true); toast('บันทึกเป็นจุดส่วนตัวแล้ว · เห็นเฉพาะคนมีรหัส'); }
+  else if (r.live) { await syncPub(true); toast('บันทึกแล้ว ขึ้นแอปแล้ว'); }
+  else toast('ส่งแล้ว ขอบคุณที่ช่วยกัน · ขึ้นแอปหลังเจ้าของแอปตรวจ');
+});
+$('#addpt').onclick = () => openAdd(false);
 
 // ติดตั้งเป็นแอป (Android/คอมฯ: ปุ่มของเบราว์เซอร์ · iPhone: แชร์ → เพิ่มไปยังหน้าจอโฮม)
 let installEvt = null;
@@ -813,7 +1102,10 @@ function renderAbout() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   $('#about').innerHTML = head('เกี่ยวกับจอดดี') +
     `<p>จอดดีช่วยหาจุดจอดนอน จุดจอดฟรี ที่เที่ยว ที่กิน และปั๊ม PT สำหรับคนเดินทางด้วยรถบ้านและคาร์แคมป์ทั่วไทย ใช้ฟรี ไม่ต้องสมัครสมาชิก</p>` +
-    `<p>ข้อมูลตั้งต้นจาก${esc(SRC || 'เพจ Mitthai 1997')} · ตอนนี้มี ${TOTAL.toLocaleString('th-TH')} จุด · ข้อมูลรถบ้านเติมโดยผู้ใช้ ขึ้นแอปหลังทีมงานตรวจ</p>` +
+    `<p>ข้อมูลตั้งต้นจาก${esc(SRC || 'เพจ Mitthai 1997')} · ตอนนี้มี ${TOTAL.toLocaleString('th-TH')} จุด · จุดใหม่และข้อมูลรถบ้านเติมโดยผู้ใช้ ขึ้นแอปหลังเจ้าของแอปตรวจ</p>` +
+    `<div class="acts"><button type="button" class="b" data-addpt>${ic('pinadd')}<span>เพิ่มจุดใหม่</span></button>` +
+    `<button type="button" class="b" data-open="key">${ic('key')}<span>${OV.key ? 'รหัสของฉัน' : 'ใส่รหัส'}</span></button></div>` +
+    (OV.key ? `<p class="hint">ใช้รหัสของ ${esc(OV.key.who)}${OV.key.until ? ' · ถึง ' + fmtDay(OV.key.until) : ''}${OV.key.role === 'owner' ? ' · โหมดเจ้าของ' : ''}</p>` : '') +
     (standalone() ? '<p class="hint">เปิดจากไอคอนบนหน้าจออยู่แล้ว</p>'
       : installEvt ? `<button type="button" class="b go" id="install">${ic('dl')}<span>ติดตั้งเป็นแอปบนเครื่องนี้</span></button>`
         : `<p class="hint">ติดตั้งเป็นไอคอนบนหน้าจอ: ${ios ? 'ใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น) → "เพิ่มไปยังหน้าจอโฮม"' : 'กดเมนู ⋮ ของเบราว์เซอร์ → "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"'}</p>`) +
@@ -834,7 +1126,8 @@ $('#about').addEventListener('click', async e => {
   $('#legend').innerHTML = head('สัญลักษณ์บนแผนที่') + `<ul class="lg">` +
     CATS.map(c => li(`<span class="lgpin c-${c}">${ic(c)}</span>`, CAT[c].l)).join('') +
     li('<span class="lgcl">12</span>', 'หลายจุดอยู่ใกล้กัน กดเพื่อซูมเข้า') +
-    li('<span class="lgpin c-sleep">' + ic('sleep') + '<span class="dotnote"></span></span>', 'สี่เหลี่ยมเหลือง = มีโน้ตจากเพจ Mitthai 1997 เปิดการ์ดเพื่ออ่าน') +
+    li('<span class="lgpin c-sleep">' + ic('sleep') + '<span class="dotnote"></span></span>', 'สี่เหลี่ยมเหลือง = มีโน้ต (จากเพจ Mitthai 1997 หรือผู้ส่ง) เปิดการ์ดเพื่ออ่าน') +
+    li('<span class="lgpin c-priv">' + ic('priv') + '</span>', 'กุญแจทอง = จุดส่วนตัว เห็นเฉพาะคนที่มีรหัส') +
     li('<span class="lgpin c-sleep star">' + ic('sleep') + '</span>', 'จุดส้มมุมบน = อยู่ในทริปของฉัน') +
     li('<span class="lgme"></span>', 'ตำแหน่งของฉัน (กระพริบ = ใช้ GPS อยู่)') +
     li('<span class="lgring"></span>', 'วงระยะเส้นตรง 5 · 10 · 25 · 50 กม. จากตำแหน่งของฉัน') +
@@ -865,21 +1158,21 @@ function toast(m, act, fn) {
   tt = setTimeout(() => { t.hidden = true; }, act ? 6000 : 2600);
 }
 addEventListener('offline', () => toast('ไม่มีเน็ต — ใช้ข้อมูลในเครื่อง · แผนที่เห็นเฉพาะส่วนที่เคยเปิด'));
-addEventListener('online', () => { toast('กลับมามีเน็ตแล้ว'); if (st.sel != null) select(st.sel, false, true); });
+addEventListener('online', () => { toast('กลับมามีเน็ตแล้ว'); if (st.sel != null) select(st.sel, false, true); syncPub(); refreshKey(); });
 
 // ---------- เริ่มแอป ----------
 syncNight(); setView('map'); placeMe(); renderAbout();
 fetch('data/points.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(J => {
-  SRC = J.src; CNT = J.cnt;
-  PTS = J.pts.map(([pid, n, la, lo, c, a, v, no], k) => ({ k, pid, n, nl: n.toLowerCase(), la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', d: 0 }));
-  TOTAL = PTS.length;
-  byK = new Map(PTS.map(p => [p.k, p])); byPid = new Map(PTS.map(p => [p.pid, p]));
-  recalc(true);
-  renderChips(); renderNear(); renderTrip(); renderAbout(); aiUpdate(); render();
+  SRC = J.src;
+  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '' }));
+  rebuild(); // + ข้อมูลจากตารางที่เก็บไว้ในเครื่อง (ใช้ได้แม้ไม่มีเน็ต)
   startGps(false); // ขอ GPS ตั้งแต่เปิดแอป (เบราว์เซอร์ถามครั้งแรกครั้งเดียว)
+  syncPub(); refreshKey(); // มีเน็ต → ถามตารางว่ามีอะไรใหม่ / รหัสยังใช้ได้ไหม
   // เส้นขอบอำเภอ (440 KB) โหลดทีหลัง ไม่ให้แอปเปิดช้า
   return fetch('data/geo.json').then(r => r.json()).then(G => {
-    buildGeo(G); updateWhere(); refreshMeAdm(); renderAbout(); renderNear();
+    buildGeo(G);
+    if (PTS.some(p => p.by && !p.v)) rebuild(); // จุดจากตาราง/จุดส่วนตัว ยังไม่รู้ อ./จ.
+    updateWhere(); refreshMeAdm(); renderAbout(); renderNear();
     if (q.value.trim()) doSearch();
   }).catch(() => { whereTxt = null; $('#where').textContent = 'ประเทศไทย'; });
 }).catch(() => {

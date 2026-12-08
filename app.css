@@ -7,7 +7,7 @@
 --line:light-dark(#c9c5b6,#2a4135);--sun:light-dark(#c4560f,#ff8a3d);--sunInk:light-dark(#ffffff,#1a0d03);--go:light-dark(#137343,#5fd396);--goInk:light-dark(#ffffff,#05200f);
 --sea:light-dark(#d4dadc,#0e0e0e);--ring:light-dark(rgb(196 86 15/.7),rgb(255 138 61/.6));--link:light-dark(#a6470f,#ffad73);--err:light-dark(#b3261e,#ff9b8f);
 --gold1:light-dark(#9a5b12,#ffe2a1);--gold2:light-dark(#c4560f,#e0993a);
---c-sleep:light-dark(#137343,#5fd396);--c-free:light-dark(#0f6f8e,#5cc8ec);--c-tour:light-dark(#c4560f,#ff9a52);--c-eat:light-dark(#b1302a,#ff7d72);--c-pt:light-dark(#3949a8,#a3b0ff)}
+--c-priv:light-dark(#8a5a0c,#e2b65a);--c-sleep:light-dark(#137343,#5fd396);--c-free:light-dark(#0f6f8e,#5cc8ec);--c-tour:light-dark(#c4560f,#ff9a52);--c-eat:light-dark(#b1302a,#ff7d72);--c-pt:light-dark(#3949a8,#a3b0ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -44,7 +44,7 @@ button{cursor:pointer}
 @media(max-width:400px){.chip{font-size:19px}.chip .i{width:27px;height:27px}}
 .chip[aria-pressed=false]{background:var(--panel);color:var(--mute);border-color:var(--line)}
 .chip[aria-pressed=false] .i{color:var(--c)}
-.c-sleep{--c:var(--c-sleep)}.c-free{--c:var(--c-free)}.c-tour{--c:var(--c-tour)}.c-eat{--c:var(--c-eat)}.c-pt{--c:var(--c-pt)}
+.c-priv{--c:var(--c-priv)}.c-sleep{--c:var(--c-sleep)}.c-free{--c:var(--c-free)}.c-tour{--c:var(--c-tour)}.c-eat{--c:var(--c-eat)}.c-pt{--c:var(--c-pt)}
 main{flex:1;position:relative;overflow:hidden}
 
 /* แผนที่: กล่องนี้แยกชั้นซ้อนของตัวเอง (isolation) — ชั้นของ Leaflet (400–1000) จะไม่ลอยทับหน้าใกล้ฉัน/ทริป (บั๊ก 1 ในแบบ C) */
@@ -200,6 +200,35 @@ pre{white-space:pre-wrap;font:15px/1.5 "IBM Plex Sans Thai",sans-serif;backgroun
 .yn input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .yn input:focus-visible+span{outline:3px solid var(--sun)}
 .err{color:var(--err);font-weight:600;margin:10px 0 0}
+.b:disabled{opacity:.45;cursor:default}
+.rvl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 14px;margin:0 0 6px;font-size:17px}
+.rvl dt{color:var(--mute)}.rvl dd{margin:0;font-weight:600}
+
+/* ฟอร์มส่งข้อมูล / รหัสของฉัน (ขั้น 3) */
+.owner{display:flex;align-items:center;gap:8px;margin:0 0 4px;padding:8px 12px;border-radius:12px;border:1px solid var(--c-priv);background:color-mix(in srgb,var(--c-priv) 14%,var(--panel));font-size:16px}
+.owner .i{width:22px;height:22px;color:var(--c-priv)}
+.fs{border:0;padding:0;margin:0}
+.aloc{margin:0 0 8px;padding:10px 14px;border-radius:14px;background:var(--panel2);display:flex;flex-direction:column}
+.aloc b{font:700 21px "Chakra Petch",sans-serif}
+.aloc small{color:var(--mute);font-size:15px}
+.aloc.none{color:var(--mute)}
+.acts.al{margin:0}
+.vis{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sheet .vis label{margin:0;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:2px solid var(--line);border-radius:14px;font-weight:500}
+.sheet .vis input{width:22px;height:22px;min-height:0;padding:0;flex:none;margin:3px 0 0;accent-color:var(--c-priv)}
+.sheet .vis label:has(input:checked){border-color:var(--c-priv);background:color-mix(in srgb,var(--c-priv) 14%,var(--panel))}
+.vis span{display:flex;flex-direction:column}.vis small{color:var(--mute);font-size:15px}
+.kok{border:2px solid var(--go);border-radius:16px;padding:12px 14px;margin:0 0 6px}
+.kh{display:flex;align-items:center;gap:8px;margin:0 0 6px;color:var(--go);font-weight:700}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;font-size:16px}
+.kv dt{color:var(--mute)}.kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}.kv small{font-weight:500;color:var(--mute)}
+.kp{list-style:none;margin:10px 0 0;padding:6px 0 0;border-top:1px solid var(--line)}
+.kp li{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.kp .lnk{text-align:left;padding:6px 0;min-height:44px}
+.kp small{color:var(--mute);font-size:14px;white-space:nowrap}
+.kgone{display:flex;flex-direction:column;gap:4px;border:2px dashed var(--err);border-radius:16px;padding:12px 14px;margin:0 0 6px;font-size:16px}
+.kgone b{color:var(--err)}
+.sheet>.kout{margin-top:10px}
 #toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:14px 20px;border-radius:14px;z-index:3000;max-width:calc(100% - 32px);font-weight:600}
 @media(min-width:700px){#results{left:auto;width:560px}}
 @media(min-width:900px){
