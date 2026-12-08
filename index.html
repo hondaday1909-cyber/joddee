@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>จอดดี — หาจุดจอดรถบ้าน คาร์แคมป์</title>
+<meta name="description" content="จอดดี หาจุดจอดนอน จุดจอดฟรี ที่เที่ยว ที่กิน และปั๊ม PT สำหรับรถบ้านและคาร์แคมป์ทั่วไทย ใช้ได้แม้ไม่มีเน็ต">
+<meta name="theme-color" content="#0b1712">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="จอดดี">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans+Thai:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1><button type="button" class="brand" data-open="about" aria-label="จอดดี — ดูข้อมูลเกี่ยวกับแอป">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <defs><linearGradient id="gold" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" style="stop-color:var(--gold1)"/><stop offset="1" style="stop-color:var(--gold2)"/></linearGradient></defs>
+        <circle cx="24" cy="24" r="21.6" fill="var(--panel)" stroke="url(#gold)" stroke-width="2.4"/>
+        <circle cx="24" cy="24" r="17.8" fill="none" stroke="url(#gold)" stroke-width=".8" opacity=".55"/>
+        <g fill="none" stroke="url(#gold)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13.2 33.6 23.3 13.4M34.8 33.6 24.7 13.4M11 33.6h26"/>
+        </g>
+        <path d="M24 23.8 20.4 33.6h7.2z" fill="url(#gold)"/>
+        <path d="M33.6 11.4a4 4 0 1 0 2.9 5.9 3.2 3.2 0 0 1-2.9-5.9z" fill="url(#gold)"/>
+        <circle cx="16.4" cy="14.8" r="1" fill="url(#gold)"/>
+      </svg>
+      <span class="wm"><b>จอดดี</b><small>CAR CAMP · THAILAND</small></span>
+    </button></h1>
+    <div class="find">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <label for="q" class="vh">ค้นหาชื่อจุด อำเภอ หรือจังหวัด</label>
+      <input id="q" type="search" placeholder="ค้นหาชื่อจุด อำเภอ หรือจังหวัด" autocomplete="off" enterkeyhint="search">
+      <div id="results" hidden></div>
+    </div>
+    <button type="button" id="night" aria-label="โหมดกลางวัน"></button>
+  </header>
+  <nav id="chips" class="chips" aria-label="เลือกหมวด"></nav>
+  <main>
+    <div class="mapwrap">
+      <div id="map" class="map" aria-label="แผนที่ ลากเพื่อเลื่อน ถ่างนิ้วหรือใช้ปุ่มบวกลบเพื่อซูม"></div>
+      <div class="mapctl">
+        <button type="button" id="zin" aria-label="ซูมเข้า"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button type="button" id="zout" aria-label="ซูมออก"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <button type="button" id="locate" aria-label="ไปที่ตำแหน่งของฉัน (GPS)"><svg class="i" viewBox="0 0 24 24"><path d="M4 11.5 20 4l-7.5 16-1.8-6.7z"/></svg></button>
+        <button type="button" class="lgb" data-open="legend" aria-label="ความหมายสัญลักษณ์บนแผนที่">?</button>
+      </div>
+      <button type="button" id="sample" class="sample" hidden></button>
+      <p class="where" aria-live="polite"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span id="where">กำลังโหลด…</span></p>
+    </div>
+    <section class="panel" data-panel="near" aria-labelledby="nearH">
+      <header><h2 id="nearH">ใกล้ฉัน</h2><p id="nearSub"></p></header>
+      <div id="nearList"></div>
+    </section>
+    <section class="panel" data-panel="trip" aria-labelledby="tripH">
+      <header><h2 id="tripH">ทริปของฉัน</h2><p id="tripSum"></p></header>
+      <div id="tripBody"></div>
+    </section>
+    <article id="card" class="card" hidden aria-label="รายละเอียดจุด"></article>
+  </main>
+  <nav class="tabs" aria-label="หน้าหลัก">
+    <button type="button" data-tab="map"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>แผนที่</button>
+    <button type="button" data-tab="near"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/></svg>ใกล้ฉัน</button>
+    <button type="button" data-tab="trip"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>ทริป</button>
+    <button type="button" class="ai" data-open="ai"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg>ถาม AI</button>
+  </nav>
+</div>
+<div id="scrim" hidden></div>
+<div class="sheet" id="ai" role="dialog" aria-modal="true" aria-label="ถาม AI" hidden></div>
+<div class="sheet" id="key" role="dialog" aria-modal="true" aria-label="รหัสครอบครัว" hidden></div>
+<div class="sheet" id="fix" role="dialog" aria-modal="true" aria-label="ส่งข้อมูล" hidden></div>
+<div class="sheet" id="about" role="dialog" aria-modal="true" aria-label="เกี่ยวกับ" hidden></div>
+<div class="sheet" id="legend" role="dialog" aria-modal="true" aria-label="สัญลักษณ์บนแผนที่" hidden></div>
+<div class="sheet" id="mewhere" role="dialog" aria-modal="true" aria-label="ตั้งตำแหน่งของฉัน" hidden></div>
+<div id="toast" role="status" hidden></div>
+<noscript><p style="padding:16px">จอดดีต้องเปิด JavaScript ในเบราว์เซอร์ก่อนใช้งาน</p></noscript>
+<script src="lib/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
