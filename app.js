@@ -87,14 +87,20 @@ function fmtHM(r) {
 // BASE = จุดตั้งต้นจาก points.json · PTS = BASE + ข้อมูลจากตาราง (อนุมัติแล้ว) + จุดส่วนตัว (rebuild)
 // p.by: ไม่มี = จากเพจ · 'user' = ผู้ใช้ส่งเข้ามา (อนุมัติแล้ว) · 'priv' = จุดส่วนตัว (เห็นเฉพาะคนมีรหัส)
 let BASE = [], PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {}, SRC = '', SRC2 = '';
-const st = { on: new Set(CATS), q: '', sel: null, view: 'map' };
+const st = { on: new Set(CATS), q: '', sel: null, view: 'map', sub: 'all' };
 const BKK = 'กรุงเทพมหานคร';
 const admTxt = (a, v) => !v ? '' : v === BKK ? `เขต${a} กรุงเทพฯ` : `อ.${a} จ.${v}`;
 const bareQ = s => s.replace(/^(จังหวัด|อำเภอ|จ\.|อ\.|เขต)\s*/, '');
 const GAS_Q = /^(แก๊ส|แก็ส|แกส|ก๊าซ|lpg|ปั๊มแก๊ส|ปั้มแก๊ส)$/; // พิมพ์ "แก๊ส" = ปั๊มที่มีป้าย LPG ทุกจุด (ชื่อบางจุดไม่มีคำนี้)
 // ค้นคำว่าแก๊ส = ดูป้าย LPG อย่างเดียว ไม่ดูชื่อ (ชื่อบางจุดเขียนว่า "ไม่มีแก๊ส" เช่น PT เชียงคำ)
 const match = p => { if (GAS_Q.test(st.q)) return !!p.g; const b = bareQ(st.q); return p.nl.includes(st.q) || (b && p.v && (p.a.includes(b) || p.v.includes(b))); };
-const visible = () => PTS.filter(p => p.c.some(c => st.on.has(c)) && (!st.q || match(p)));
+// ปุ่มย่อยในหมวดปั๊ม PT (เจ้าของสั่ง 9 ธ.ค. 2569): น้ำมัน · แก๊ส LPG · Max Camp (ปั๊มใหญ่ นอนได้) · โชว์เมื่อเปิดหมวดปั๊ม PT หมวดเดียว
+// Max Camp ที่มีแก๊สด้วย อยู่กลุ่ม Max Camp · ปั๊ม EV อยู่กลุ่มน้ำมัน (ไม่มีปั๊ม EV อย่างเดียว)
+const SUBS = [['all', 'ทั้งหมด', 'pt'], ['oil', 'น้ำมัน', 'pt'], ['lpg', 'แก๊ส LPG', 'gas'], ['mc', 'Max Camp', 'sleep']];
+const ptg = p => p.m ? 'mc' : p.g ? 'lpg' : 'oil';
+const ptOnly = () => st.on.size === 1 && st.on.has('pt');
+const subOk = p => st.sub === 'all' || !ptOnly() || ptg(p) === st.sub;
+const visible = () => PTS.filter(p => p.c.some(c => st.on.has(c)) && subOk(p) && (!st.q || match(p)));
 const pc = p => p.c.find(c => st.on.has(c)) || p.c[0];
 const pk = p => p.by === 'priv' ? 'priv' : pc(p); // สี/ไอคอนหมุด: จุดส่วนตัวใช้กุญแจทองเสมอ
 
@@ -468,6 +474,14 @@ function renderChips() {
     const n = (CNT[c] || 0).toLocaleString('th-TH');
     return `<button type="button" class="chip c-${c}" data-cat="${c}" aria-pressed="${st.on.has(c)}" aria-label="${CAT[c].l} ${n} จุด">${ic(c)}<span class="lb">${CAT[c].t}</span><span class="n">${n}</span></button>`;
   }).join('');
+  // ปุ่มย่อยปั๊ม PT
+  const sub = $('#sub'), show = ptOnly();
+  if (!show) st.sub = 'all';
+  if (sub.hidden === show) { sub.hidden = !show; map.invalidateSize(); } // แถวปุ่มย่อยโผล่/หาย → แผนที่สูงเปลี่ยน
+  if (!show) return;
+  const pt = PTS.filter(p => p.c.includes('pt')), cnt = { all: pt.length };
+  for (const p of pt) cnt[ptg(p)] = (cnt[ptg(p)] || 0) + 1;
+  sub.innerHTML = SUBS.map(([k, t, i]) => `<button type="button" class="sb sb-${k}" data-sub="${k}" aria-pressed="${st.sub === k}">${ic(i)}<span>${t}</span><b>${(cnt[k] || 0).toLocaleString('th-TH')}</b></button>`).join('');
 }
 $('#chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
@@ -477,6 +491,12 @@ $('#chips').addEventListener('click', e => {
   else if (st.on.has(c)) { st.on.delete(c); if (!st.on.size) st.on = new Set(CATS); }
   else st.on.add(c);
   renderChips(); renderNear(); draw();
+});
+$('#sub').addEventListener('click', e => {
+  const b = e.target.closest('[data-sub]'); if (!b) return;
+  st.sub = b.dataset.sub;
+  renderChips(); renderNear(); draw();
+  if (q.value.trim()) doSearch();
 });
 const q = $('#q'), results = $('#results');
 function findPlaces(s) {
@@ -616,6 +636,7 @@ function select(k, fly, keepScroll) {
   card.innerHTML = `<div class="ch"><p class="cc">${ic(pk(p))}<span>${priv ? 'จุดส่วนตัว · ' : ''}${p.c.map(x => CAT[x].l).join(' · ')}${priv ? ' · เห็นเฉพาะคนมีรหัส' : ''}</span></p>` +
     `<button type="button" class="x" data-close aria-label="ปิดการ์ด">${ic('close')}</button></div>` +
     `<h2>${esc(p.n)}</h2>` + (p.v ? `<p class="adm">${ic('place')}<span>${esc(admTxt(p.a, p.v))}</span></p>` : '') +
+    (p.m ? `<p class="adm mc">${ic('sleep')}<span>PT Max Camp · ปั๊มใหญ่ จอดนอนได้</span></p>` : '') +
     (p.g ? `<p class="adm lpg">${ic('gas')}<span>มีแก๊ส LPG</span></p>` : '') +
     `<div id="drive">${near ? `<p class="cd"><b>อยู่ใกล้คุณมาก</b> (ไม่ถึง 300 ม.)</p>` : driveHtml(p, cached || (navigator.onLine ? undefined : null))}</div>` +
     (p.no ? `<blockquote class="note"><p>${esc(p.no).replace(/\n+/g, '<br>')}</p><cite>${noteBy(p)}</cite></blockquote>` : '') +
@@ -1171,8 +1192,8 @@ addEventListener('online', () => { toast('กลับมามีเน็ต�
 syncNight(); setView('map'); placeMe(); renderAbout();
 fetch('data/points.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(J => {
   SRC = J.src; SRC2 = J.src2 || '';
-  // fl (ป้าย): g = มีแก๊ส LPG · L = จุดจากแผนที่ปั๊ม PT LPG (ไม่มีรหัส Google → เปิดด้วยพิกัด)
-  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L') }));
+  // fl (ป้าย): g = มีแก๊ส LPG · L = จุดจากแผนที่ปั๊ม PT LPG (ไม่มีรหัส Google → เปิดด้วยพิกัด) · m = PT Max Camp
+  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), m: !!fl && fl.includes('m') }));
   rebuild(); // + ข้อมูลจากตารางที่เก็บไว้ในเครื่อง (ใช้ได้แม้ไม่มีเน็ต)
   startGps(false); // ขอ GPS ตั้งแต่เปิดแอป (เบราว์เซอร์ถามครั้งแรกครั้งเดียว)
   syncPub(); refreshKey(); // มีเน็ต → ถามตารางว่ามีอะไรใหม่ / รหัสยังใช้ได้ไหม
