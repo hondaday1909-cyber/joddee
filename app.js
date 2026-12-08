@@ -798,7 +798,7 @@ $('#ai').addEventListener('change', aiUpdate);
 // ---------- ตัวรับข้อมูล: ตาราง Google Sheets "จอดดี ข้อมูล" ผ่าน Apps Script (backend/Code.gs) ----------
 // GET ?a=pub = ข้อมูลที่เจ้าของอนุมัติแล้ว (ทุกคนเห็น) · POST {a:'me'} ตรวจรหัส + ส่งจุดส่วนตัว · POST {a:'send'} รับฟอร์ม
 // รหัสส่งในเนื้อข้อความ ไม่อยู่ในลิงก์ · ผลทั้งหมดเก็บไว้ในเครื่อง ใช้ตอนไม่มีเน็ตได้
-const API_URL = '';
+const API_URL = 'https://script.google.com/macros/s/AKfycbx4Es2jdvZw3TiiC8XgvZmN0h-QI2IFCguXZrfECIkCR96pUue4V40cc8Vif8MEHWbtYg/exec';
 // ทดสอบในเครื่อง: ตั้ง localStorage jd_api_test = ลิงก์ตัวรับข้อมูลจำลอง (tools/gas-local.js) — ใช้ได้เฉพาะ 127.0.0.1/localhost
 const API = (/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(location.href) && localStorage.getItem('jd_api_test')) || API_URL;
 const PK = 'jd_pub_v1', KK = 'jd_key_v1', KGONE = 'jd_key_gone_v1', NICK = 'jd_nick';
