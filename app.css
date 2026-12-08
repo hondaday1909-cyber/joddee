@@ -126,6 +126,7 @@ body[data-view=near] [data-panel=near],body[data-view=trip] [data-panel=trip]{di
 .card h2{font:600 26px/1.25 "IBM Plex Sans Thai",sans-serif;margin:4px 0 4px;text-wrap:balance}
 .adm{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-weight:600;color:var(--ink)}
 .adm .i{width:20px;height:20px;color:var(--sun)}
+.adm.lpg .i{color:var(--c-eat)} /* เปลวไฟ = มีแก๊ส LPG */
 .cd{margin:0 0 10px;color:var(--mute)}
 .cd b{font:700 30px "Chakra Petch",sans-serif;color:var(--ink)}
 .cd small{font-size:14px}

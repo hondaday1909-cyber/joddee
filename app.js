@@ -40,6 +40,7 @@ const ICONS = {
   priv: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', // จุดส่วนตัว = กุญแจ
   pinadd: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M12 7v6M9 10h6"/>',
   ok: '<path d="M5 12.5 10 17 19 7"/>',
+  gas: '<path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-2.5 4-2.5 5.5C10 9 9 7.5 9 6c-2 2-3 5-3 9a6 6 0 0 0 6 6z"/><path d="M12 21a2.5 2.5 0 0 0 2.5-2.5c0-1.8-1.3-2.8-2.5-4.5-1.2 1.7-2.5 2.7-2.5 4.5A2.5 2.5 0 0 0 12 21z"/>', // มีแก๊ส LPG
 };
 const ic = (k, cls) => `<svg class="${cls || 'i'}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -85,12 +86,13 @@ function fmtHM(r) {
 // ---------- สถานะ ----------
 // BASE = จุดตั้งต้นจาก points.json · PTS = BASE + ข้อมูลจากตาราง (อนุมัติแล้ว) + จุดส่วนตัว (rebuild)
 // p.by: ไม่มี = จากเพจ · 'user' = ผู้ใช้ส่งเข้ามา (อนุมัติแล้ว) · 'priv' = จุดส่วนตัว (เห็นเฉพาะคนมีรหัส)
-let BASE = [], PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {}, SRC = '';
+let BASE = [], PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {}, SRC = '', SRC2 = '';
 const st = { on: new Set(CATS), q: '', sel: null, view: 'map' };
 const BKK = 'กรุงเทพมหานคร';
 const admTxt = (a, v) => !v ? '' : v === BKK ? `เขต${a} กรุงเทพฯ` : `อ.${a} จ.${v}`;
 const bareQ = s => s.replace(/^(จังหวัด|อำเภอ|จ\.|อ\.|เขต)\s*/, '');
-const match = p => { const b = bareQ(st.q); return p.nl.includes(st.q) || (b && p.v && (p.a.includes(b) || p.v.includes(b))); };
+const GAS_Q = /^(แก๊ส|แก็ส|แกส|ก๊าซ|lpg|ปั๊มแก๊ส|ปั้มแก๊ส)$/; // พิมพ์ "แก๊ส" = ปั๊มที่มีป้าย LPG ทุกจุด (ชื่อบางจุดไม่มีคำนี้)
+const match = p => { const b = bareQ(st.q); return p.nl.includes(st.q) || (p.g && GAS_Q.test(st.q)) ||(b && p.v && (p.a.includes(b) || p.v.includes(b))); };
 const visible = () => PTS.filter(p => p.c.some(c => st.on.has(c)) && (!st.q || match(p)));
 const pc = p => p.c.find(c => st.on.has(c)) || p.c[0];
 const pk = p => p.by === 'priv' ? 'priv' : pc(p); // สี/ไอคอนหมุด: จุดส่วนตัวใช้กุญแจทองเสมอ
@@ -584,7 +586,7 @@ function driveHtml(p, road) {
 
 // ---------- การ์ดรายละเอียด ----------
 // จุดจากเพจมีรหัสสถานที่ของ Google (ftid) · จุดที่ผู้ใช้เพิ่ม/จุดส่วนตัวไม่มี → เปิดด้วยพิกัด
-const gmap = p => p.by ? `https://www.google.com/maps/search/?api=1&query=${p.la},${p.lo}` : `https://www.google.com/maps?ftid=${encodeURIComponent(p.pid)}`;
+const gmap = p => p.by || p.sL ? `https://www.google.com/maps/search/?api=1&query=${p.la},${p.lo}` : `https://www.google.com/maps?ftid=${encodeURIComponent(p.pid)}`;
 const RV_KEYS = ['ไฟ', 'น้ำ', 'ห้องน้ำ', 'ที่ทิ้งน้ำเสีย', 'สัตว์เลี้ยงเข้าได้', 'ทางเข้า', 'ราคา']; // ต้องตรงกับ backend/Code.gs
 const rvVal = (k, v) => k === 'ราคา' && /^\d+$/.test(v) ? (+v ? (+v).toLocaleString('th-TH') + ' บาท/คืน' : 'ฟรี') : v;
 function rvHtml(p) {
@@ -597,6 +599,7 @@ function rvHtml(p) {
 function srcHtml(p) {
   if (p.by === 'priv') return '<p class="src">จุดส่วนตัวจากเจ้าของแอป · เห็นเฉพาะคนที่มีรหัส</p>';
   if (p.by === 'user') return `<p class="src">ที่มา: ผู้ใช้จอดดีส่งเข้ามา${p.t ? ' · ตรวจแล้ว ' + fmtDay(p.t) : ''}</p>`;
+  if (p.sL) return `<p class="src">ที่มา: ${esc(SRC2)} · ข้อมูลอาจไม่ใช่ล่าสุด</p>`;
   return `<p class="src">ที่มา: ${esc(SRC)} (${p.c.map(x => CAT[x].l).join(', ')})</p>`;
 }
 const noteBy = p => p.by === 'priv' ? 'โน้ตจากเจ้าของแอป' : p.by === 'user' ? 'โน้ตจากผู้ส่ง' : 'โน้ตจากเพจ Mitthai 1997';
@@ -612,6 +615,7 @@ function select(k, fly, keepScroll) {
   card.innerHTML = `<div class="ch"><p class="cc">${ic(pk(p))}<span>${priv ? 'จุดส่วนตัว · ' : ''}${p.c.map(x => CAT[x].l).join(' · ')}${priv ? ' · เห็นเฉพาะคนมีรหัส' : ''}</span></p>` +
     `<button type="button" class="x" data-close aria-label="ปิดการ์ด">${ic('close')}</button></div>` +
     `<h2>${esc(p.n)}</h2>` + (p.v ? `<p class="adm">${ic('place')}<span>${esc(admTxt(p.a, p.v))}</span></p>` : '') +
+    (p.g ? `<p class="adm lpg">${ic('gas')}<span>มีแก๊ส LPG</span></p>` : '') +
     `<div id="drive">${near ? `<p class="cd"><b>อยู่ใกล้คุณมาก</b> (ไม่ถึง 300 ม.)</p>` : driveHtml(p, cached || (navigator.onLine ? undefined : null))}</div>` +
     (p.no ? `<blockquote class="note"><p>${esc(p.no).replace(/\n+/g, '<br>')}</p><cite>${noteBy(p)}</cite></blockquote>` : '') +
     `<div class="acts"><a class="b go" href="${gnav(p)}" target="_blank" rel="noopener">${ic('nav')}<span>นำทาง</span></a>` +
@@ -1102,7 +1106,7 @@ function renderAbout() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   $('#about').innerHTML = head('เกี่ยวกับจอดดี') +
     `<p>จอดดีช่วยหาจุดจอดนอน จุดจอดฟรี ที่เที่ยว ที่กิน และปั๊ม PT สำหรับคนเดินทางด้วยรถบ้านและคาร์แคมป์ทั่วไทย ใช้ฟรี ไม่ต้องสมัครสมาชิก</p>` +
-    `<p>ข้อมูลตั้งต้นจาก${esc(SRC || 'เพจ Mitthai 1997')} · ตอนนี้มี ${TOTAL.toLocaleString('th-TH')} จุด · จุดใหม่และข้อมูลรถบ้านเติมโดยผู้ใช้ ขึ้นแอปหลังเจ้าของแอปตรวจ</p>` +
+    `<p>ข้อมูลตั้งต้นจาก${esc(SRC || 'เพจ Mitthai 1997')}${SRC2 ? ' · ปั๊มแก๊ส PT LPG จาก' + esc(SRC2) : ''} · ตอนนี้มี ${TOTAL.toLocaleString('th-TH')} จุด · จุดใหม่และข้อมูลรถบ้านเติมโดยผู้ใช้ ขึ้นแอปหลังเจ้าของแอปตรวจ</p>` +
     `<div class="acts"><button type="button" class="b" data-addpt>${ic('pinadd')}<span>เพิ่มจุดใหม่</span></button>` +
     `<button type="button" class="b" data-open="key">${ic('key')}<span>${OV.key ? 'รหัสของฉัน' : 'ใส่รหัส'}</span></button></div>` +
     (OV.key ? `<p class="hint">ใช้รหัสของ ${esc(OV.key.who)}${OV.key.until ? ' · ถึง ' + fmtDay(OV.key.until) : ''}${OV.key.role === 'owner' ? ' · โหมดเจ้าของ' : ''}</p>` : '') +
@@ -1165,8 +1169,9 @@ addEventListener('online', () => { toast('กลับมามีเน็ต�
 // ---------- เริ่มแอป ----------
 syncNight(); setView('map'); placeMe(); renderAbout();
 fetch('data/points.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(J => {
-  SRC = J.src;
-  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '' }));
+  SRC = J.src; SRC2 = J.src2 || '';
+  // fl (ป้าย): g = มีแก๊ส LPG · L = จุดจากแผนที่ปั๊ม PT LPG (ไม่มีรหัส Google → เปิดด้วยพิกัด)
+  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L') }));
   rebuild(); // + ข้อมูลจากตารางที่เก็บไว้ในเครื่อง (ใช้ได้แม้ไม่มีเน็ต)
   startGps(false); // ขอ GPS ตั้งแต่เปิดแอป (เบราว์เซอร์ถามครั้งแรกครั้งเดียว)
   syncPub(); refreshKey(); // มีเน็ต → ถามตารางว่ามีอะไรใหม่ / รหัสยังใช้ได้ไหม
