@@ -92,7 +92,8 @@ const BKK = 'กรุงเทพมหานคร';
 const admTxt = (a, v) => !v ? '' : v === BKK ? `เขต${a} กรุงเทพฯ` : `อ.${a} จ.${v}`;
 const bareQ = s => s.replace(/^(จังหวัด|อำเภอ|จ\.|อ\.|เขต)\s*/, '');
 const GAS_Q = /^(แก๊ส|แก็ส|แกส|ก๊าซ|lpg|ปั๊มแก๊ส|ปั้มแก๊ส)$/; // พิมพ์ "แก๊ส" = ปั๊มที่มีป้าย LPG ทุกจุด (ชื่อบางจุดไม่มีคำนี้)
-const match = p => { const b = bareQ(st.q); return p.nl.includes(st.q) || (p.g && GAS_Q.test(st.q)) ||(b && p.v && (p.a.includes(b) || p.v.includes(b))); };
+// ค้นคำว่าแก๊ส = ดูป้าย LPG อย่างเดียว ไม่ดูชื่อ (ชื่อบางจุดเขียนว่า "ไม่มีแก๊ส" เช่น PT เชียงคำ)
+const match = p => { if (GAS_Q.test(st.q)) return !!p.g; const b = bareQ(st.q); return p.nl.includes(st.q) || (b && p.v && (p.a.includes(b) || p.v.includes(b))); };
 const visible = () => PTS.filter(p => p.c.some(c => st.on.has(c)) && (!st.q || match(p)));
 const pc = p => p.c.find(c => st.on.has(c)) || p.c[0];
 const pk = p => p.by === 'priv' ? 'priv' : pc(p); // สี/ไอคอนหมุด: จุดส่วนตัวใช้กุญแจทองเสมอ
