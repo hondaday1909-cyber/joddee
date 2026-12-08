@@ -563,7 +563,8 @@ function driveHtml(p, road) {
 
 // ---------- การ์ดรายละเอียด ----------
 const gmap = p => `https://www.google.com/maps?ftid=${encodeURIComponent(p.pid)}`;
-const gnav = p => `https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}`;
+// travelmode=driving: ให้ Google คิดเส้นทางแบบรถยนต์เสมอ (ไม่ใส่ Google อาจเลือกมอเตอร์ไซค์ให้ เวลาจะเร็วเกินจริงสำหรับรถบ้าน)
+const gnav = p => `https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=driving`;
 function select(k, fly, keepScroll) {
   const p = byK.get(k); if (!p) return;
   st.sel = k;
@@ -619,7 +620,7 @@ function navLinks(ks) {
   for (let s = 0; s < ps.length - 1; s += 9) {
     const part = ps.slice(s, s + 10), ll = p => p.la + ',' + p.lo;
     out.push(`https://www.google.com/maps/dir/?api=1&origin=${ll(part[0])}&destination=${ll(part[part.length - 1])}` +
-      (part.length > 2 ? '&waypoints=' + part.slice(1, -1).map(ll).join('%7C') : ''));
+      (part.length > 2 ? '&waypoints=' + part.slice(1, -1).map(ll).join('%7C') : '') + '&travelmode=driving');
   }
   return out;
 }
