@@ -744,7 +744,7 @@ function openSheet(id) {
   document.querySelectorAll('.sheet').forEach(s => { s.hidden = s.id !== id; });
   scrim.hidden = false; lastFocus = document.activeElement;
   if (id === 'ai') aiUpdate();
-  if (id === 'key') renderKey();
+  if (id === 'key') { renderKey(); refreshKey(true); } // เปิดแผ่นรหัส = ถามตารางทันที (เจ้าของเพิ่ง ลบ/แก้ จุดส่วนตัวในตาราง)
   const h = $('#' + id).querySelector('h2'); if (h) h.focus();
 }
 function closeSheet() {
@@ -858,11 +858,11 @@ function rebuild() {
   draw();
 }
 
-// ข้อมูลที่อนุมัติแล้ว: ถามใหม่เมื่อเปิดแอป/กลับมามีเน็ต (ไม่เกินทุก 10 นาที) · ไม่มีเน็ต = ใช้ชุดที่เก็บไว้
+// ข้อมูลที่อนุมัติแล้ว: ถามใหม่เมื่อเปิดแอป/กลับมามีเน็ต (ไม่เกินทุก 2 นาที) · ไม่มีเน็ต = ใช้ชุดที่เก็บไว้
 let pubBusy = false;
 async function syncPub(force) {
   if (!API || !navigator.onLine || pubBusy) return;
-  if (!force && OV.pub && Date.now() - (OV.pub.got || 0) < 600e3) return;
+  if (!force && OV.pub && Date.now() - (OV.pub.got || 0) < 120e3) return;
   pubBusy = true;
   try {
     const j = await api(null);
@@ -874,7 +874,7 @@ async function syncPub(force) {
 }
 
 // ---------- รหัสของฉัน ----------
-// เก็บในเครื่อง: { code, who, until, role, priv, t } · เช็กใหม่ทุกครั้งที่มีเน็ต (ไม่เกินทุก 10 นาที)
+// เก็บในเครื่อง: { code, who, until, role, priv, t } · เช็กใหม่ทุกครั้งที่มีเน็ต (ไม่เกินทุก 2 นาที)
 // รหัสหมดอายุ/ถูกลบจากตาราง → ลบจุดส่วนตัวออกจากเครื่องนี้ทันทีที่เช็กได้
 const normCode = s => { let v = s.toUpperCase().replace(/\s+/g, ''); if (/^[A-Z0-9]{8}$|^[A-Z0-9]{12}$/.test(v)) v = v.match(/.{4}/g).join('-'); return v; };
 async function checkKey(code, manual) {
@@ -900,7 +900,7 @@ function dropKey(why, until) {
 }
 let keyBusy = false;
 async function refreshKey(force) {
-  if (!OV.key || keyBusy || (!force && Date.now() - (OV.key.t || 0) < 600e3)) return;
+  if (!OV.key || keyBusy || (!force && Date.now() - (OV.key.t || 0) < 120e3)) return;
   keyBusy = true;
   try { const r = await checkKey(OV.key.code, false); if (r.r === 'ok' && !$('#key').hidden) renderKey(); } finally { keyBusy = false; }
 }
@@ -1158,6 +1158,8 @@ function toast(m, act, fn) {
   tt = setTimeout(() => { t.hidden = true; }, act ? 6000 : 2600);
 }
 addEventListener('offline', () => toast('ไม่มีเน็ต — ใช้ข้อมูลในเครื่อง · แผนที่เห็นเฉพาะส่วนที่เคยเปิด'));
+// กลับมาที่แอป (สลับแอป/เปิดจอ) → ถามตารางใหม่ (ไม่เกินทุก 2 นาที) · แอปที่ติดตั้งไว้มักเปิดค้าง ไม่ได้เริ่มใหม่
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { syncPub(); refreshKey(); } });
 addEventListener('online', () => { toast('กลับมามีเน็ตแล้ว'); if (st.sel != null) select(st.sel, false, true); syncPub(); refreshKey(); });
 
 // ---------- เริ่มแอป ----------
