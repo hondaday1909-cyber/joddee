@@ -63,9 +63,20 @@ function fmtDrive(d) {
 // ทางไกล: ÷ 75 ตรง Google (8 ธ.ค.: 705 กม. → 9:24 = Google 9:24 · 643 กม. → 8:34 vs Google 8:35) · OSRM มองโลกสวย
 // ทางใกล้ในเมือง: ÷ 75 เร็วเกินจริง → ใช้เวลาของ OSRM (รู้ว่าถนนเล็กวิ่งช้า)
 const driveMin = r => Math.max(r.km / SPEED * 60, (r.s || 0) / 60);
+// แสดงเป็นช่วง (เจ้าของเลือก 8 ธ.ค. แชท 10): ตัวน้อย = ถนนโล่ง (สูตรเดิม) · ตัวมาก = รถเยอะ (÷ 65 กม./ชม. หรือ +15%)
+// เหตุผล: Google ไป MaxCamp หางดง 8 ธ.ค. เช้า 9:24 · เย็น 18:27 ได้ 10:14 (รถติด+ถนนปิด) → ตัวเลขเดียวผิดได้ทั้งสองทาง
+const SPEED_SLOW = 65;
+const halfH = m => Math.round(m / 30) / 2;
+const fmtHalf = h => Math.floor(h) + (h % 1 ? '½' : '');
 function fmtHM(r) {
-  const m = Math.max(5, Math.round(driveMin(r) / 5) * 5), h = Math.floor(m / 60), mm = m % 60;
-  return h ? `${h} ชม.${mm ? ' ' + mm + ' นาที' : ''}` : `${mm} นาที`;
+  const lo = driveMin(r), hi = Math.max(lo * 1.15, r.km / SPEED_SLOW * 60);
+  if (hi < 60) {
+    const a = Math.max(5, Math.round(lo / 5) * 5), b = Math.max(a + 5, Math.round(hi / 5) * 5);
+    return a + '–' + b + ' นาที';
+  }
+  if (lo < 60) return Math.max(5, Math.round(lo / 5) * 5) + ' นาที–' + fmtHalf(Math.max(1, halfH(hi))) + ' ชม.';
+  const a = Math.floor(lo / 30) / 2, b = Math.max(a + 0.5, halfH(hi));
+  return fmtHalf(a) + '–' + fmtHalf(b) + ' ชม.';
 }
 
 // ---------- สถานะ ----------
@@ -557,7 +568,7 @@ function driveHtml(p, road) {
   const straight = `<p class="cd"><b>${fmtKm(p.d)} กม.</b> จาก${esc(meLabel())} <small>(เส้นตรง)</small></p>`;
   if (road && road.km) return straight +
     `<p class="cd">ตามถนน <b>${fmtKm(road.km)} กม.</b> · ขับราว <b>${fmtHM(road)}</b></p>` +
-    `<p class="cdr">เวลาประมาณ ไม่รวมรถติดและแวะพัก · เวลาจริงตอนนี้ กด "นำทาง" เพื่อเปิด Google Maps</p>`;
+    `<p class="cdr">ตัวเลขน้อย = ถนนโล่ง · ตัวเลขมาก = รถเยอะ (ไม่รวมแวะพัก) · เวลาจริงตอนนี้ กด "นำทาง" เพื่อเปิด Google Maps</p>`;
   return straight + `<p class="cd">ขับราว <b>${fmtDrive(p.d)}</b> <small>(ประมาณจากเส้นตรง)</small></p>` +
     `<p class="cdr">${road === undefined ? 'กำลังถามระยะทางตามถนน…' : navigator.onLine ? 'ถามระยะทางตามถนนไม่สำเร็จ' : 'ไม่มีเน็ต จึงประมาณจากเส้นตรง'} · ระยะทางและเวลาจริง กด "นำทาง" เพื่อเปิด Google Maps</p>`;
 }
