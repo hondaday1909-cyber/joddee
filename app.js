@@ -362,11 +362,15 @@ function startGps(fromButton) {
       if (fromButton) toast('ใช้ตำแหน่งจริงแล้ว · จุดส้มขยับตามรถ');
     }
   }, err => {
-    stopWatch();
     if (err.code === 1) {
+      stopWatch();
       gpsBlocked = true; // ไม่อนุญาต → ครั้งต่อไปเปิดแผ่นตั้งเองเลย
       if (fromButton) openMeSheet('เครื่องไม่อนุญาตให้แอปใช้ตำแหน่ง เปิดสิทธิ์ "ตำแหน่ง" ให้เว็บนี้ในการตั้งค่าเบราว์เซอร์ หรือตั้งตำแหน่งเองด้านล่าง');
-    } else if (fromButton) openMeSheet('หาตำแหน่งไม่เจอ (สัญญาณ GPS อ่อน) ลองใหม่อีกครั้ง หรือตั้งตำแหน่งเอง');
+      return;
+    }
+    // สัญญาณอ่อน/หมดเวลา (เช่น ลอดอุโมงค์) → ไม่หยุดติดตาม เดี๋ยวสัญญาณกลับมาจุดส้มขยับต่อเอง
+    // บอกผู้ใช้ครั้งเดียว เฉพาะตอนกดปุ่มแล้วยังหาตำแหน่งแรกไม่เจอ
+    if (fromButton && firstFix) { fromButton = false; openMeSheet('หาตำแหน่งไม่เจอ (สัญญาณ GPS อ่อน) แอปยังหาต่อให้อยู่ หรือตั้งตำแหน่งเองด้านล่าง'); }
   }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 15000 });
 }
 $('#locate').onclick = () => {
@@ -872,15 +876,10 @@ document.fonts && document.fonts.ready.then(draw);
 // ตัวเก็บไฟล์สำหรับใช้ไม่มีเน็ต (service worker) — ใช้ได้เฉพาะเว็บจริง (https หรือ localhost)
 if ('serviceWorker' in navigator && /^(https:|http:\/\/(localhost|127\.0\.0\.1))/.test(location.href)) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* ใช้ต่อได้ แค่ไม่มีโหมดไม่มีเน็ต */ }));
-  // เปิดครั้งแรก: แผนที่และฟอนต์โหลดไปก่อนที่ตัวเก็บไฟล์จะเริ่มทำงาน → พอเริ่มทำงานแล้ว ขอซ้ำอีกครั้งให้มันเก็บไว้
-  // (ของซ้ำมาจากที่เบราว์เซอร์จำไว้ ไม่เปลืองเน็ต)
+  // เปิดครั้งแรก: แผนที่โหลดไปก่อนที่ตัวเก็บไฟล์จะเริ่มทำงาน → พอเริ่มทำงานแล้ว ขอซ้ำอีกครั้งให้มันเก็บไว้
+  // (ของซ้ำมาจากที่เบราว์เซอร์จำไว้ ไม่เปลืองเน็ต) · ฟอนต์ ตัวเก็บไฟล์โหลดเก็บเอง (sw.js cacheFonts)
   if (!navigator.serviceWorker.controller) {
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      tiles.redraw();
-      const css = document.querySelector('link[href*="fonts.googleapis"]');
-      if (css) fetch(css.href).then(r => r.text()).then(t => Promise.all((t.match(/url\((https:[^)]+)\)/g) || [])
-        .map(u => fetch(u.slice(4, -1), { mode: 'cors' }).catch(() => null)))).catch(() => null);
-    }, { once: true });
+    navigator.serviceWorker.addEventListener('controllerchange', () => tiles.redraw(), { once: true });
   }
 }
 })();

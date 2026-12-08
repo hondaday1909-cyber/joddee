@@ -3,9 +3,11 @@
 // - แผ่นแผนที่: เก็บเฉพาะที่เคยเปิดดู (สูงสุด ~3,000 แผ่น ราว 40–60 MB) เก่าสุดถูกลบก่อน
 // - ฟอนต์: เก็บครั้งแรกที่โหลด
 // แก้ไฟล์แอปแล้วต้องเปลี่ยนเลข VERSION ทุกครั้ง ไม่งั้นเครื่องผู้ใช้จะได้ของเก่า
-const VERSION = 'jd-2026-12-08b';
+const VERSION = 'jd-2026-12-08c';
 const APP = 'jd-app-' + VERSION, TILES = 'jd-tiles-v1', FONTS = 'jd-fonts-v1';
 const MAX_TILES = 3000;
+// ต้องตรงกับลิงก์ฟอนต์ใน index.html
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans+Thai:wght@500;600&display=swap';
 const FILES = [
   './', 'index.html', 'app.css', 'app.js', 'lib/leaflet.js', 'lib/leaflet.css',
   'data/points.json', 'data/geo.json', 'manifest.webmanifest',
@@ -17,8 +19,24 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('jd-app-') && k !== APP).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+    .then(() => self.clients.claim())
+    .then(() => cacheFonts().catch(() => null))); // ไม่มีเน็ตตอนนี้ก็ไม่เป็นไร ลองใหม่รอบหน้า
 });
+
+// เก็บฟอนต์ไว้ใช้ไม่มีเน็ต: ตัวเก็บไฟล์โหลดเองเลย ไม่รอหน้าแอป
+// (เดิมรอหน้าแอปขอซ้ำ แต่ไม่ถูกเก็บ) · เอาเฉพาะชุดตัวไทย + อังกฤษ ไม่เอาเวียดนาม/ยุโรปตะวันออก
+async function cacheFonts() {
+  const c = await caches.open(FONTS);
+  if (await c.match(FONT_CSS)) return;
+  const r = await fetch(FONT_CSS);
+  if (!r.ok) return;
+  const css = await r.clone().text();
+  const urls = [];
+  for (const m of css.matchAll(/\/\*\s*([\w-]+)\s*\*\/\s*@font-face\s*{[^}]*?url\((https:[^)]+)\)/g))
+    if (m[1] === 'thai' || m[1] === 'latin') urls.push(m[2]);
+  await Promise.all(urls.map(u => fetch(u).then(f => { if (f.ok) return c.put(u, f); })));
+  await c.put(FONT_CSS, r); // ใส่ CSS ทีหลังสุด = เป็นเครื่องหมายว่าเก็บครบแล้ว
+}
 
 let trimming = false;
 async function trimTiles() {
