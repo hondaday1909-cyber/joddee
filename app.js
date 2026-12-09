@@ -95,11 +95,11 @@ const GAS_Q = /^(แก๊ส|แก็ส|แกส|ก๊าซ|lpg|ปั๊�
 // ค้นคำว่าแก๊ส = ดูป้าย LPG อย่างเดียว ไม่ดูชื่อ (ชื่อบางจุดเขียนว่า "ไม่มีแก๊ส" เช่น PT เชียงคำ)
 const match = p => { if (GAS_Q.test(st.q)) return !!p.g; const b = bareQ(st.q); return p.nl.includes(st.q) || (b && p.v && (p.a.includes(b) || p.v.includes(b))); };
 // ปุ่มย่อยในหมวดปั๊ม PT (เจ้าของสั่ง 9 ธ.ค. 2569): น้ำมัน · แก๊ส LPG · Max Camp (ปั๊มใหญ่ นอนได้) · โชว์เมื่อเปิดหมวดปั๊ม PT หมวดเดียว
-// Max Camp ที่มีแก๊สด้วย อยู่กลุ่ม Max Camp · ปั๊ม EV อยู่กลุ่มน้ำมัน (ไม่มีปั๊ม EV อย่างเดียว)
+// Max Camp ที่มีแก๊สด้วย อยู่ทั้งกลุ่มแก๊สและ Max Camp (เจ้าของสั่ง 9 ธ.ค. แชท 16) · ปั๊ม EV อยู่กลุ่มน้ำมัน (ไม่มีปั๊ม EV อย่างเดียว)
 const SUBS = [['all', 'ทั้งหมด', 'pt'], ['oil', 'น้ำมัน', 'pt'], ['lpg', 'แก๊ส LPG', 'gas'], ['mc', 'Max Camp', 'sleep']];
-const ptg = p => p.m ? 'mc' : p.g ? 'lpg' : 'oil';
+const inSub = (p, k) => k === 'all' || (k === 'mc' ? !!p.m : k === 'lpg' ? !!p.g : !p.m && !p.g);
 const ptOnly = () => st.on.size === 1 && st.on.has('pt');
-const subOk = p => st.sub === 'all' || !ptOnly() || ptg(p) === st.sub;
+const subOk = p => st.sub === 'all' || !ptOnly() || inSub(p, st.sub);
 const visible = () => PTS.filter(p => p.c.some(c => st.on.has(c)) && subOk(p) && (!st.q || match(p)));
 const pc = p => p.c.find(c => st.on.has(c)) || p.c[0];
 const pk = p => p.by === 'priv' ? 'priv' : pc(p); // สี/ไอคอนหมุด: จุดส่วนตัวใช้กุญแจทองเสมอ
@@ -479,8 +479,8 @@ function renderChips() {
   if (!show) st.sub = 'all';
   if (sub.hidden === show) { sub.hidden = !show; map.invalidateSize(); } // แถวปุ่มย่อยโผล่/หาย → แผนที่สูงเปลี่ยน
   if (!show) return;
-  const pt = PTS.filter(p => p.c.includes('pt')), cnt = { all: pt.length };
-  for (const p of pt) cnt[ptg(p)] = (cnt[ptg(p)] || 0) + 1;
+  const pt = PTS.filter(p => p.c.includes('pt')), cnt = {};
+  for (const [k] of SUBS) cnt[k] = pt.filter(p => inSub(p, k)).length;
   sub.innerHTML = SUBS.map(([k, t, i]) => `<button type="button" class="sb sb-${k}" data-sub="${k}" aria-pressed="${st.sub === k}">${ic(i)}<span>${t}</span><b>${(cnt[k] || 0).toLocaleString('th-TH')}</b></button>`).join('');
 }
 $('#chips').addEventListener('click', e => {
