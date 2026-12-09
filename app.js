@@ -701,7 +701,7 @@ function driveHtml(p, road) {
 
 // ---------- การ์ดรายละเอียด ----------
 // จุดจากเพจมีรหัสสถานที่ของ Google (ftid) · จุดที่ผู้ใช้เพิ่ม/จุดส่วนตัวไม่มี → เปิดด้วยพิกัด
-const gmap = p => p.by || p.sL ? `https://www.google.com/maps/search/?api=1&query=${p.la},${p.lo}` : `https://www.google.com/maps?ftid=${encodeURIComponent(p.pid)}`;
+const gmap = p => p.by || p.sL || p.sO ? `https://www.google.com/maps/search/?api=1&query=${p.la},${p.lo}` : `https://www.google.com/maps?ftid=${encodeURIComponent(p.pid)}`;
 const RV_KEYS = ['ไฟ', 'น้ำ', 'ห้องน้ำ', 'ที่ทิ้งน้ำเสีย', 'สัตว์เลี้ยงเข้าได้', 'ทางเข้า', 'ราคา']; // ต้องตรงกับ backend/Code.gs
 const rvVal = (k, v) => k === 'ราคา' && /^\d+$/.test(v) ? (+v ? (+v).toLocaleString('th-TH') + ' บาท/คืน' : 'ฟรี') : v;
 function rvHtml(p) {
@@ -715,6 +715,7 @@ function srcHtml(p) {
   if (p.by === 'priv') return '<p class="src">จุดส่วนตัวจากเจ้าของแอป · เห็นเฉพาะคนที่มีรหัส</p>';
   if (p.by === 'user') return `<p class="src">ที่มา: ผู้ใช้จอดดีส่งเข้ามา${p.t ? ' · ตรวจแล้ว ' + fmtDay(p.t) : ''}</p>`;
   if (p.sL) return `<p class="src">ที่มา: ${esc(SRC2)} · ข้อมูลอาจไม่ใช่ล่าสุด</p>`;
+  if (p.sO) return '<p class="src">ที่มา: ทีมจอดดีเติม · พิกัดจาก © ผู้ร่วมสร้าง OpenStreetMap (ODbL)</p>';
   return `<p class="src">ที่มา: ${esc(SRC)} (ลิสต์ ${p.raw.map(x => RAW_TH[x]).join(', ')})</p>`;
 }
 const RAW_TH = { sleep: 'จุดจอดนอน', free: 'จุดจอดฟรี', tour: 'จุดจอดเที่ยว', eat: 'จุดจอดกิน', pt: 'ปั๊ม PT' }; // ชื่อลิสต์ Google Maps ของเพจ
@@ -1238,7 +1239,7 @@ function renderAbout() {
       : installEvt ? `<button type="button" class="b go" id="install">${ic('dl')}<span>ติดตั้งเป็นแอปบนเครื่องนี้</span></button>`
         : `<p class="hint">ติดตั้งเป็นไอคอนบนหน้าจอ: ${ios ? 'ใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น) → "เพิ่มไปยังหน้าจอโฮม"' : 'กดเมนู ⋮ ของเบราว์เซอร์ → "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"'}</p>`) +
     `<p class="hint">ใช้ได้แม้ไม่มีเน็ต: ข้อมูลจุดทั้งหมดเก็บในเครื่องแล้ว · แผนที่เห็นเฉพาะส่วนที่เคยเปิดดู · ระยะทางตามถนนต้องมีเน็ต</p>` +
-    `<p class="hint">แผนที่ © ผู้ร่วมสร้าง OpenStreetMap · พื้นแผนที่ Stadia Maps / OpenMapTiles · ระยะทางตามถนน OSRM (FOSSGIS) · ตัวแผนที่ Leaflet` +
+    `<p class="hint">แผนที่และพิกัดที่กินบางร้าน © ผู้ร่วมสร้าง OpenStreetMap (ODbL) · พื้นแผนที่ Stadia Maps / OpenMapTiles · ระยะทางตามถนน OSRM (FOSSGIS) · ตัวแผนที่ Leaflet` +
     (GEO ? ` · ${esc(GEO.src)}` : '') + `</p>`;
 }
 $('#about').addEventListener('click', async e => {
@@ -1295,7 +1296,7 @@ syncNight(); setView('map'); placeMe(); renderAbout();
 fetch('data/points.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(J => {
   SRC = J.src; SRC2 = J.src2 || '';
   // fl (ป้าย): g = มีแก๊ส LPG · L = จุดจากแผนที่ปั๊ม PT LPG (ไม่มีรหัส Google → เปิดด้วยพิกัด) · m = PT Max Camp · ที่เหลือ = ป้ายปุ่มย่อย (app/sub.js)
-  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), m: !!fl && fl.includes('m'), tg: (fl || '').replace(/[gLm]/g, '') }));
+  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), sO: !!fl && fl.includes('o'), m: !!fl && fl.includes('m'), tg: (fl || '').replace(/[gLmo]/g, '') }));
   rebuild(); // + ข้อมูลจากตารางที่เก็บไว้ในเครื่อง (ใช้ได้แม้ไม่มีเน็ต)
   startGps(false); // ขอ GPS ตั้งแต่เปิดแอป (เบราว์เซอร์ถามครั้งแรกครั้งเดียว)
   syncPub(); refreshKey(); // มีเน็ต → ถามตารางว่ามีอะไรใหม่ / รหัสยังใช้ได้ไหม
