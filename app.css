@@ -88,7 +88,7 @@ path.ring.d{stroke-dasharray:10 8}
 path.acc{stroke:var(--sun);stroke-width:1;fill:var(--sun);fill-opacity:.12;stroke-opacity:.5}
 path.route{stroke:var(--sun);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;fill:none;opacity:.85}
 .ringlbl{font:600 14px "Chakra Petch",sans-serif;color:var(--sun);white-space:nowrap;transform:translate(-50%,-115%);text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 3px var(--bg)}
-.leaflet-tooltip.jdtip{max-width:260px;white-space:normal;padding:8px 12px;border-radius:10px;background:var(--panel);color:var(--ink);border:2px solid var(--c,var(--line));box-shadow:0 6px 18px rgba(0,0,0,.35);font:600 15px/1.35 "IBM Plex Sans Thai",sans-serif}
+.leaflet-tooltip.jdtip{width:max-content;max-width:min(320px,80vw);white-space:normal;padding:8px 12px;border-radius:10px;background:var(--panel);color:var(--ink);border:2px solid var(--c,var(--line));box-shadow:0 6px 18px rgba(0,0,0,.35);font:600 15px/1.35 "IBM Plex Sans Thai",sans-serif}
 .leaflet-tooltip.jdtip::before{display:none}
 .jdtip small{display:block;font-weight:500;font-size:13px;opacity:.8}
 .mapctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:8px;z-index:2}

@@ -243,6 +243,22 @@ function tipHtml(m) {
   }
   return `${m.jd.n} จุด<small>กดเพื่อซูมเข้า</small>`;
 }
+// ป้ายชื่อหมุด (จอคอมฯ): ปกติขึ้นเหนือหมุด · ถ้าที่ไม่พอ (ชิดขอบบน/ซ้าย/ขวาของแผนที่) ให้ย้ายไปด้านที่มีที่ ไม่ให้ถูกตัด
+function placeTip(m) {
+  const tip = m.getTooltip(), el = tip && tip.getElement();
+  if (!el) return;
+  const pt = map.latLngToContainerPoint(m.getLatLng()), size = map.getSize();
+  const w = el.offsetWidth, h = el.offsetHeight, gap = 28, edge = 8;
+  let dir = 'top';
+  if (pt.y - gap - h < edge) dir = 'bottom';
+  if (pt.x - w / 2 < edge) dir = 'right';
+  else if (pt.x + w / 2 > size.x - edge) dir = 'left';
+  if ((dir === 'left' || dir === 'right') && pt.y - h / 2 < edge) dir = 'bottom';
+  const off = { top: [0, -24], bottom: [0, 24], left: [-24, 0], right: [24, 0] }[dir];
+  if (tip.options.direction === dir) return;
+  tip.options.direction = dir; tip.options.offset = off;
+  tip.update();
+}
 function render() {
   raf = 0;
   if (!PTS.length) return;
@@ -287,6 +303,7 @@ function render() {
       el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onMarker(m, null); } });
       if (canHover && !one) m.on('tooltipopen', () => { const t = m.getTooltip().getElement(); if (t) t.style.removeProperty('--c'); });
       if (canHover && one) m.on('tooltipopen', () => { const t = m.getTooltip().getElement(); if (t) t.style.setProperty('--c', `var(--c-${pk(p)})`); });
+      if (canHover) m.on('tooltipopen', () => placeTip(m));
       markers.set(key, m);
     } else m.setLatLng(ll);
     if (one) {
