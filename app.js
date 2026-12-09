@@ -582,10 +582,26 @@ results.addEventListener('click', e => {
     const [kind, key] = pl.dataset.place.split(':');
     results.hidden = true; closeCard(); setView('map'); q.blur();
     const b = placeBounds(kind, kind === 'p' ? key : +key);
-    return reduced ? map.fitBounds(b, { padding: [20, 20] }) : map.flyToBounds(b, { padding: [20, 20], duration: 0.7 });
+    // ล้างคำค้นหลังเลือกอำเภอ/จังหวัด — ไม่งั้นคำที่พิมพ์ (เช่น "โพธา") ยังกรองหมุดอยู่ เห็นแค่จุดที่ชื่อตรงคำนั้น (บั๊กที่เจ้าของเจอ 9 ธ.ค. แชท 18)
+    const placeName = pl.querySelector('b').textContent;
+    q.value = ''; doSearch();
+    if (reduced) map.fitBounds(b, { padding: [20, 20] }); else map.flyToBounds(b, { padding: [20, 20], duration: 0.7 });
+    return placeEmptyHint(b, placeName);
   }
   const b = e.target.closest('[data-id]'); if (b) { results.hidden = true; q.blur(); setView('map'); select(+b.dataset.id, true); }
 });
+
+// อำเภอ/จังหวัดที่เลือกไม่มีจุดในหมวดที่เปิดอยู่ → บอกตรง ๆ + ปุ่มไปดูจุดที่ใกล้ที่สุด (แผนที่ว่างเฉย ๆ ดูเหมือนแอปเสีย)
+function placeEmptyHint(b, placeName) {
+  const ps = visible();
+  if (!ps.length || ps.some(p => b.contains([p.la, p.lo]))) return;
+  const c = b.getCenter();
+  let best = null, bd = 1e9;
+  for (const p of ps) { const d = km(c.lat, c.lng, p.la, p.lo); if (d < bd) { bd = d; best = p; } }
+  const oc = oneCat();
+  const what = oc ? CAT[oc].l + (st.sub !== 'all' ? ' · ' + subName(oc, st.sub) : '') : 'หมวดที่เปิดอยู่';
+  toast(`${placeName} ยังไม่มีจุด${what} · ใกล้สุดห่างราว ${fmtKm(bd)} กม.`, 'ไปดู', () => select(best.k, true));
+}
 
 // ---------- แถวรายการ ----------
 function row(p) {
