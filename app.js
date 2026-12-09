@@ -712,15 +712,14 @@ function rvHtml(p) {
   return `<section class="rv"><h3>ข้อมูลสำหรับรถบ้าน</h3><dl class="rvl">${ks.map(k => `<dt>${k}</dt><dd>${esc(rvVal(k, p.rv[k]))}</dd>`).join('')}</dl>` +
     `<p>ผู้ใช้ช่วยกันเติม${p.rt ? ' · ตรวจแล้ว ' + fmtDay(p.rt) : ''} <button type="button" class="lnk" data-fix="fill">เติม/แก้</button></p></section>`;
 }
+// การ์ดไม่โชว์ "ที่มา" ของจุดที่รวบรวมมา (เจ้าของสั่ง 9 ธ.ค. 2569 แชท 20: พิกัดร้านใส่เองใน Google Maps · ผู้รวบรวมไม่ใช่เจ้าของ)
+// เครดิตรวมอยู่หน้า "เกี่ยวกับ" (Mitthai 1997 ตามสเปก · OpenStreetMap ต้องให้เครดิตตามสัญญา ODbL)
+// เหลือเฉพาะบรรทัดที่บอกสถานะจุด: จุดส่วนตัว (เห็นเฉพาะคนมีรหัส) · จุดที่ผู้ใช้ส่ง (วันที่ตรวจ)
 function srcHtml(p) {
   if (p.by === 'priv') return '<p class="src">จุดส่วนตัวจากเจ้าของแอป · เห็นเฉพาะคนที่มีรหัส</p>';
   if (p.by === 'user') return `<p class="src">ที่มา: ผู้ใช้จอดดีส่งเข้ามา${p.t ? ' · ตรวจแล้ว ' + fmtDay(p.t) : ''}</p>`;
-  if (p.sL) return `<p class="src">ที่มา: ${esc(SRC2)} · ข้อมูลอาจไม่ใช่ล่าสุด</p>`;
-  if (p.sO) return '<p class="src">ที่มา: ทีมจอดดีเติม · พิกัดจาก © ผู้ร่วมสร้าง OpenStreetMap (ODbL)</p>';
-  if (p.sT) return '<p class="src">ที่มา: ทีมจอดดีเติม</p>';
-  return `<p class="src">ที่มา: ${esc(SRC)} (ลิสต์ ${p.raw.map(x => RAW_TH[x]).join(', ')})</p>`;
+  return '';
 }
-const RAW_TH = { sleep: 'จุดจอดนอน', free: 'จุดจอดฟรี', tour: 'จุดจอดเที่ยว', eat: 'จุดจอดกิน', pt: 'ปั๊ม PT' }; // ชื่อลิสต์ Google Maps ของเพจ
 const noteBy = p => p.by === 'priv' ? 'โน้ตจากเจ้าของแอป' : p.by === 'user' ? 'โน้ตจากผู้ส่ง' : 'โน้ตจากเพจ Mitthai 1997';
 // travelmode=driving: ให้ Google คิดเส้นทางแบบรถยนต์เสมอ (ไม่ใส่ Google อาจเลือกมอเตอร์ไซค์ให้ เวลาจะเร็วเกินจริงสำหรับรถบ้าน)
 const gnav = p => `https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=driving`;
