@@ -1,13 +1,18 @@
 ﻿// ตัวเก็บไฟล์ของจอดดี (service worker) — ทำให้เปิดแอปได้แม้ไม่มีเน็ต
 // - ไฟล์แอป + ข้อมูลจุดทั้งหมด: เก็บตั้งแต่ติดตั้ง · ใช้ของในเครื่องก่อน แล้วแอบอัปเดตเบื้องหลัง
 // - แผ่นแผนที่: เก็บเฉพาะที่เคยเปิดดู นับขนาดจริง ไม่เกิน 90 MB เก่าสุดถูกลบก่อน
-//   (กติกา Stadia ข้อ 8: แอปมือถือเก็บไว้ใช้ออฟไลน์ได้ไม่เกิน 100 MB ต่อเครื่อง · ห้ามโหลดล่วงหน้าจำนวนมาก
-//    เจ้าของเลือก 8 ธ.ค. 2569 ให้ถือว่าเป็นแอปมือถือ + ส่งอีเมลถาม Stadia · ถ้าเขาตอบว่าไม่ได้ → เปลี่ยนเป็นเก็บตาม cache-control 6 ชม.)
+//   (กติกา Stadia ข้อ 8: แอปมือถือเก็บไว้ใช้ออฟไลน์ได้ไม่เกิน 100 MB ต่อเครื่อง · ห้ามโหลดล่วงหน้าจำนวนมาก)
+//   Stadia ตอบอีเมลแล้ว (9 ธ.ค. 2569 · จดใน เอกสาร\อีเมลถาม-Stadia.md): PWA บนมือถือ = แอปมือถือ ใช้ข้อยกเว้นได้ แต่
+//   ① มีเน็ต → ต้องโหลดแผ่นจาก Stadia ตามปกติ ใช้ของที่เก็บไว้เฉพาะตอนไม่มีเน็ต (= โหลดจากเน็ตก่อน)
+//   ② ข้อยกเว้นเป็นของอุปกรณ์มือถือเท่านั้น → บนคอมฯ ไม่เก็บแผ่นแผนที่เลย (ใช้แคชปกติของเบราว์เซอร์)
 // - ฟอนต์: เก็บครั้งแรกที่โหลด
 // แก้ไฟล์แอปแล้วต้องเปลี่ยนเลข VERSION ทุกครั้ง ไม่งั้นเครื่องผู้ใช้จะได้ของเก่า
-const VERSION = 'jd-2026-12-09k';
+const VERSION = 'jd-2026-12-09l';
 const APP = 'jd-app-' + VERSION, TILES = 'jd-tiles-v2', FONTS = 'jd-fonts-v1';
 const MAX_BYTES = 90e6, TRIM_TO = 80e6; // เกิน 90 MB → ลบแผ่นเก่าสุดจนเหลือ 80 MB
+// มือถือ/แท็บเล็ตหรือไม่ (iPad ที่แจ้งตัวเป็น Mac จะนับเป็นคอมฯ = ไม่เก็บ ฝั่งปลอดภัยตามกติกา)
+const MOBILE = (self.navigator.userAgentData && self.navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod|Mobile/i.test(self.navigator.userAgent);
+const NET_WAIT = 8000; // มือถือ: รอเน็ตนานสุด 8 วิ (สัญญาณอ่อนบนดอย) แล้วใช้แผ่นที่เก็บไว้ · โหลดต่อเบื้องหลังเพื่ออัปเดต
 // ต้องตรงกับลิงก์ฟอนต์ใน index.html
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans+Thai:wght@500;600&display=swap';
 const FILES = [
@@ -20,7 +25,8 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('jd-app-') && k !== APP) || k === 'jd-tiles-v1').map(k => caches.delete(k))))
+  // คอมฯ: ลบแผ่นแผนที่ที่เคยเก็บไว้ (รุ่นก่อนเก็บทุกเครื่อง)
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('jd-app-') && k !== APP) || k === 'jd-tiles-v1' || (!MOBILE && k === TILES)).map(k => caches.delete(k))))
     .then(() => self.clients.claim())
     .then(() => cacheFonts().catch(() => null))); // ไม่มีเน็ตตอนนี้ก็ไม่เป็นไร ลองใหม่รอบหน้า
 });
@@ -87,16 +93,24 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // แผ่นแผนที่ Stadia Maps: เคยเก็บไว้ใช้เลย · ไม่เคยเก็บ → โหลดแล้วเก็บ
-  if (url.hostname === 'tiles.stadiamaps.com') {
+  // แผ่นแผนที่ Stadia Maps (มือถือเท่านั้น · คอมฯ ปล่อยผ่านให้เบราว์เซอร์โหลดตามปกติ)
+  // โหลดจากเน็ตก่อนเสมอ แล้วเก็บไว้ · ไม่มีเน็ต/เน็ตไม่ตอบใน 8 วิ → ใช้แผ่นที่เคยเก็บไว้
+  if (url.hostname === 'tiles.stadiamaps.com' && MOBILE) {
     e.respondWith((async () => {
-      const c = await caches.open(TILES), hit = await c.match(req);
-      if (hit) return hit;
-      try {
-        const r = await fetch(req);
+      const c = await caches.open(TILES);
+      const net = fetch(req).then(r => {
         if (r.ok && r.type === 'cors') e.waitUntil(putTile(c, req, r.clone())); // แบบ opaque ไม่รู้ขนาด → ไม่เก็บ
         return r;
-      } catch (err) { return new Response('', { status: 504 }); } // ไม่มีเน็ตและไม่เคยเปิดตรงนี้ → แผ่นว่าง
+      });
+      e.waitUntil(net.catch(() => null));
+      const slow = new Promise(res => setTimeout(() => res('slow'), NET_WAIT));
+      const first = await Promise.race([net.catch(() => 'fail'), slow]);
+      if (first !== 'fail' && first !== 'slow' && first.ok) return first;
+      const hit = await c.match(req);
+      if (hit) return hit;
+      if (first === 'slow') { try { return await net; } catch (err) { /* ตกลงไปแผ่นว่าง */ } }
+      if (first !== 'fail' && first !== 'slow') return first; // เน็ตตอบแต่ไม่ ok และไม่มีของเก็บ → ส่งตามที่ได้
+      return new Response('', { status: 504 }); // ไม่มีเน็ตและไม่เคยเปิดตรงนี้ → แผ่นว่าง
     })());
     return;
   }
