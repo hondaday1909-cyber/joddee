@@ -596,9 +596,9 @@ results.addEventListener('click', e => {
     renderChips();
     q.value = placeName; doSearch();
     if (reduced) map.fitBounds(b, { padding: [20, 20] }); else map.flyToBounds(b, { padding: [20, 20], duration: 0.7 });
-    return placeEmptyHint(b, placeName);
+    return placeHintNow(); // ปิดข้อความเตือนของพื้นที่ก่อนหน้าก่อน (เลือกพื้นที่ใหม่ภายใน 6 วิ เคยเห็นคำเตือนของที่เก่าค้าง · แชท 23)
   }
-  const b = e.target.closest('[data-id]'); if (b) { results.hidden = true; q.blur(); setView('map'); select(+b.dataset.id, true); }
+  const b = e.target.closest('[data-id]'); if (b) { results.hidden = true; $('#toast').hidden = true; q.blur(); setView('map'); select(+b.dataset.id, true); } // เลือกจุดจากผลค้นหา = เลิกดูพื้นที่เดิม → ปิดคำเตือนของพื้นที่เดิม (แชท 23)
 });
 
 // อำเภอ/จังหวัดที่เลือกไม่มีจุดในหมวดที่เปิดอยู่ → บอกตรง ๆ + ปุ่มไปดูจุดที่ใกล้ที่สุด (แผนที่ว่างเฉย ๆ ดูเหมือนแอปเสีย)
