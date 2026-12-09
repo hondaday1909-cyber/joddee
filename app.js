@@ -99,7 +99,7 @@ function fmtHM(r) {
 // BASE = จุดตั้งต้นจาก points.json · PTS = BASE + ข้อมูลจากตาราง (อนุมัติแล้ว) + จุดส่วนตัว (rebuild)
 // p.by: ไม่มี = จากเพจ · 'user' = ผู้ใช้ส่งเข้ามา (อนุมัติแล้ว) · 'priv' = จุดส่วนตัว (เห็นเฉพาะคนมีรหัส)
 let BASE = [], PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {}, SRC = '', SRC2 = '';
-const st = { on: new Set(CATS), q: '', sel: null, view: 'map', sub: 'all', subCat: null };
+const st = { on: new Set(CATS), q: '', sel: null, view: 'map', sub: 'all', subCat: null, place: null }; // place = อำเภอ/จังหวัดที่ค้นแล้วกดเลือก {name, b} — จำไว้ตอนเปลี่ยนหมวด
 const BKK = 'กรุงเทพมหานคร';
 const admTxt = (a, v) => !v ? '' : v === BKK ? `เขต${a} กรุงเทพฯ` : `อ.${a} จ.${v}`;
 const bareQ = s => s.replace(/^(จังหวัด|อำเภอ|จ\.|อ\.|เขต)\s*/, '');
@@ -549,12 +549,14 @@ $('#chips').addEventListener('click', e => {
   else if (st.on.has(c)) { st.on.delete(c); if (!st.on.size) st.on = new Set(CATS); }
   else st.on.add(c);
   renderChips(); renderNear(); draw();
+  placeHintNow();
 });
 $('#sub').addEventListener('click', e => {
   const b = e.target.closest('[data-sub]'); if (!b) return;
   st.sub = b.dataset.sub;
   renderChips(); renderNear(); draw();
   if (q.value.trim()) doSearch();
+  placeHintNow();
 });
 const q = $('#q'), results = $('#results');
 function findPlaces(s) {
@@ -568,6 +570,9 @@ const placeRow = o => `<button type="button" class="row place" data-place="${esc
 let qT = 0;
 q.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(doSearch, 120); });
 function doSearch() {
+  // ช่องค้นหาแสดงชื่อพื้นที่ที่เลือกไว้ (เช่น "อ.เมืองขอนแก่น จ.ขอนแก่น") = ป้ายบอกพื้นที่ ไม่ใช่คำกรองหมุด · พิมพ์อย่างอื่น/กด × = เลิกจำพื้นที่
+  if (st.place && q.value.trim() !== st.place.name) st.place = null;
+  if (st.place) { st.q = ''; results.hidden = true; results.innerHTML = ''; renderNear(); draw(); return; }
   st.q = q.value.trim().toLowerCase();
   const places = st.q ? findPlaces(st.q) : [];
   const hits = st.q ? visible().sort((a, b) => a.d - b.d).slice(0, 6) : [];
@@ -584,7 +589,8 @@ results.addEventListener('click', e => {
     const b = placeBounds(kind, kind === 'p' ? key : +key);
     // ล้างคำค้นหลังเลือกอำเภอ/จังหวัด — ไม่งั้นคำที่พิมพ์ (เช่น "โพธา") ยังกรองหมุดอยู่ เห็นแค่จุดที่ชื่อตรงคำนั้น (บั๊กที่เจ้าของเจอ 9 ธ.ค. แชท 18)
     const placeName = pl.querySelector('b').textContent;
-    q.value = ''; doSearch();
+    st.place = { name: placeName, b };
+    q.value = placeName; doSearch();
     if (reduced) map.fitBounds(b, { padding: [20, 20] }); else map.flyToBounds(b, { padding: [20, 20], duration: 0.7 });
     return placeEmptyHint(b, placeName);
   }
@@ -602,6 +608,13 @@ function placeEmptyHint(b, placeName) {
   const what = oc ? CAT[oc].l + (st.sub !== 'all' ? ' · ' + subName(oc, st.sub) : '') : 'หมวดที่เปิดอยู่';
   toast(`${placeName} ยังไม่มีจุด${what} · ใกล้สุดห่างราว ${fmtKm(bd)} กม.`, 'ไปดู', () => select(best.k, true));
 }
+
+function placeHintNow() {
+  $('#toast').hidden = true;
+  if (st.place) placeEmptyHint(st.place.b, st.place.name);
+}
+// กดช่องค้นหาตอนมีชื่อพื้นที่อยู่ → เลือกข้อความทั้งหมด พิมพ์ทับได้ทันที
+q.addEventListener('focus', () => { if (st.place) setTimeout(() => q.select(), 0); });
 
 // ---------- แถวรายการ ----------
 function row(p) {
