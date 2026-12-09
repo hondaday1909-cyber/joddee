@@ -52,6 +52,7 @@ const ICONS = {
   food: '<path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.5 1.5-3.5 4-3.5 8h3.5"/>',
   noodle: '<path d="M3.5 12h17a8.5 8.5 0 0 1-17 0z"/><path d="m9 10 10-7M12.5 10l8-5"/>',
   cup: '<path d="M4.5 9h12v5.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM16.5 10.5h1.5a2.5 2.5 0 0 1 0 5h-1.5M8 3.5c0 1.5 1.2 1.5 1.2 3M12 3.5c0 1.5 1.2 1.5 1.2 3"/>',
+  like: '<path d="M7 10.5v10H4v-10zM7 10.5 11 3c1.7 0 2.7 1.2 2.4 2.9L12.8 9H19a2 2 0 0 1 2 2.3l-1.2 7a2 2 0 0 1-2 1.7H7"/>', // ร้านน่าลอง (ไม่ใช้ดาว เพราะดาว = เก็บเข้าทริป)
   cart: '<path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H6.6"/><circle cx="9.5" cy="19" r="1.6"/><circle cx="16.5" cy="19" r="1.6"/>',
 };
 const ic = (k, cls) => `<svg class="${cls || 'i'}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
@@ -115,8 +116,8 @@ const SUBS = {
   sleep: [['all', 'ทั้งหมด', 'sleep'], ['park', 'อุทยาน', 'tree'], ['camp', 'แคมป์·ที่พัก', 'sleep'], ['free', 'จอดฟรี', 'free'], ['pump', 'ปั๊ม', 'pt']],
   // จุดที่แยกไม่ได้ โผล่เฉพาะ "ทั้งหมด" (ไม่มีปุ่ม "อื่น ๆ")
   tour: [['all', 'ทั้งหมด', 'tour'], ['nature', 'ธรรมชาติ', 'tour'], ['temple', 'วัด·ประวัติศาสตร์', 'temple'], ['market', 'ตลาด·ชุมชน', 'shop'], ['farm', 'ฟาร์ม·สวน', 'sprout']],
-  // ร้านอาหาร = รับที่เหลือ
-  eat: [['all', 'ทั้งหมด', 'eat'], ['food', 'ร้านอาหาร', 'food'], ['noodle', 'ก๋วยเตี๋ยว', 'noodle'], ['cafe', 'คาเฟ่', 'cup'], ['supply', 'ตุนเสบียง', 'cart']],
+  // ร้านอาหาร = รับที่เหลือ · น่าลอง = ร้านในรายชื่อมิชลิน/Wongnai ที่ทีมเติม (ป้าย y จาก data/food_add.json) อยู่ซ้อนกับปุ่มประเภทของมัน (เจ้าของสั่ง 9 ธ.ค. แชท 21 · ไม่บอกที่มา)
+  eat: [['all', 'ทั้งหมด', 'eat'], ['try', 'น่าลอง', 'like'], ['food', 'ร้านอาหาร', 'food'], ['noodle', 'ก๋วยเตี๋ยว', 'noodle'], ['cafe', 'คาเฟ่', 'cup'], ['supply', 'ตุนเสบียง', 'cart']],
   // Max Camp ที่มีแก๊สด้วย อยู่ทั้งแก๊สและ Max Camp (เจ้าของสั่ง 9 ธ.ค. แชท 16) · ปั๊ม EV อยู่กลุ่มน้ำมัน (ไม่มีปั๊ม EV อย่างเดียว)
   pt: [['all', 'ทั้งหมด', 'pt'], ['oil', 'น้ำมัน', 'pt'], ['lpg', 'แก๊ส LPG', 'gas'], ['mc', 'Max Camp', 'sleep']],
 };
@@ -129,7 +130,7 @@ function subKeys(p, c) {
     return [park && 'park', !park && !p.fr && 'camp', p.fr && !pump && 'free', p.fr && pump && 'pump'].filter(Boolean);
   }
   if (c === 'tour') { const t = [...tg].find(x => TOUR_TG[x]); return t ? [TOUR_TG[t]] : []; }
-  if (c === 'eat') { const t = [...tg].find(x => EAT_TG[x]); return [t ? EAT_TG[t] : 'food']; }
+  if (c === 'eat') { const t = [...tg].find(x => EAT_TG[x]); return [t ? EAT_TG[t] : 'food', p.y && 'try'].filter(Boolean); }
   if (c === 'pt') return [p.m && 'mc', p.g && 'lpg', !p.m && !p.g && 'oil'].filter(Boolean);
   return [];
 }
@@ -735,6 +736,7 @@ function select(k, fly, keepScroll) {
     `<h2>${esc(p.n)}</h2>` + (p.v ? `<p class="adm">${ic('place')}<span>${esc(admTxt(p.a, p.v))}</span></p>` : '') +
     (p.m ? `<p class="adm mc">${ic('sleep')}<span>PT Max Camp · ปั๊มใหญ่ จอดนอนได้</span></p>` : '') +
     (p.g ? `<p class="adm lpg">${ic('gas')}<span>มีแก๊ส LPG</span></p>` : '') +
+    (p.c.includes('eat') && p.y ? `<p class="adm try">${ic('like')}<span>ร้านน่าลอง</span></p>` : '') +
     `<div id="drive">${near ? `<p class="cd"><b>อยู่ใกล้คุณมาก</b> (ไม่ถึง 300 ม.)</p>` : driveHtml(p, cached || (navigator.onLine ? undefined : null))}</div>` +
     (p.no ? `<blockquote class="note"><p>${esc(p.no).replace(/\n+/g, '<br>')}</p>${noteBy(p) ? `<cite>${noteBy(p)}</cite>` : ''}</blockquote>` : '') +
     `<div class="acts"><a class="b go" href="${gnav(p)}" target="_blank" rel="noopener">${ic('nav')}<span>นำทาง</span></a>` +
@@ -1296,7 +1298,7 @@ addEventListener('online', () => { toast('กลับมามีเน็ต�
 syncNight(); setView('map'); placeMe(); renderAbout();
 fetch('data/points.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(J => {
   // fl (ป้าย): g = มีแก๊ส LPG · L = จุดจากแผนที่ปั๊ม PT LPG (ไม่มีรหัส Google → เปิดด้วยพิกัด) · m = PT Max Camp · ที่เหลือ = ป้ายปุ่มย่อย (app/sub.js)
-  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), sO: !!fl && fl.includes('o'), sT: !!fl && fl.includes('t'), m: !!fl && fl.includes('m'), tg: (fl || '').replace(/[gLmot]/g, '') }));
+  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), sO: !!fl && fl.includes('o'), sT: !!fl && fl.includes('t'), m: !!fl && fl.includes('m'), y: !!fl && fl.includes('y'), tg: (fl || '').replace(/[gLmoty]/g, '') }));
   rebuild(); // + ข้อมูลจากตารางที่เก็บไว้ในเครื่อง (ใช้ได้แม้ไม่มีเน็ต)
   startGps(false); // ขอ GPS ตั้งแต่เปิดแอป (เบราว์เซอร์ถามครั้งแรกครั้งเดียว)
   syncPub(); refreshKey(); // มีเน็ต → ถามตารางว่ามีอะไรใหม่ / รหัสยังใช้ได้ไหม
