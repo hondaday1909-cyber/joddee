@@ -98,7 +98,7 @@ function fmtHM(r) {
 // ---------- สถานะ ----------
 // BASE = จุดตั้งต้นจาก points.json · PTS = BASE + ข้อมูลจากตาราง (อนุมัติแล้ว) + จุดส่วนตัว (rebuild)
 // p.by: ไม่มี = จากเพจ · 'user' = ผู้ใช้ส่งเข้ามา (อนุมัติแล้ว) · 'priv' = จุดส่วนตัว (เห็นเฉพาะคนมีรหัส)
-let BASE = [], PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {}, SRC = '', SRC2 = '';
+let BASE = [], PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {};
 const st = { on: new Set(CATS), q: '', sel: null, view: 'map', sub: 'all', subCat: null, place: null }; // place = อำเภอ/จังหวัดที่ค้นแล้วกดเลือก {name, b} — จำไว้ตอนเปลี่ยนหมวด
 const BKK = 'กรุงเทพมหานคร';
 const admTxt = (a, v) => !v ? '' : v === BKK ? `เขต${a} กรุงเทพฯ` : `อ.${a} จ.${v}`;
@@ -713,14 +713,14 @@ function rvHtml(p) {
     `<p>ผู้ใช้ช่วยกันเติม${p.rt ? ' · ตรวจแล้ว ' + fmtDay(p.rt) : ''} <button type="button" class="lnk" data-fix="fill">เติม/แก้</button></p></section>`;
 }
 // การ์ดไม่โชว์ "ที่มา" ของจุดที่รวบรวมมา (เจ้าของสั่ง 9 ธ.ค. 2569 แชท 20: พิกัดร้านใส่เองใน Google Maps · ผู้รวบรวมไม่ใช่เจ้าของ)
-// เครดิตรวมอยู่หน้า "เกี่ยวกับ" (Mitthai 1997 ตามสเปก · OpenStreetMap ต้องให้เครดิตตามสัญญา ODbL)
+// ไม่ใส่ชื่อผู้รวบรวมที่ไหนในแอป (เจ้าของสั่งเพิ่ม แชท 20) · เหลือเครดิตที่สัญญาบังคับในหน้า "เกี่ยวกับ": OpenStreetMap (ODbL) · พื้นแผนที่ · OSRM · Leaflet
 // เหลือเฉพาะบรรทัดที่บอกสถานะจุด: จุดส่วนตัว (เห็นเฉพาะคนมีรหัส) · จุดที่ผู้ใช้ส่ง (วันที่ตรวจ)
 function srcHtml(p) {
   if (p.by === 'priv') return '<p class="src">จุดส่วนตัวจากเจ้าของแอป · เห็นเฉพาะคนที่มีรหัส</p>';
   if (p.by === 'user') return `<p class="src">ที่มา: ผู้ใช้จอดดีส่งเข้ามา${p.t ? ' · ตรวจแล้ว ' + fmtDay(p.t) : ''}</p>`;
   return '';
 }
-const noteBy = p => p.by === 'priv' ? 'โน้ตจากเจ้าของแอป' : p.by === 'user' ? 'โน้ตจากผู้ส่ง' : 'โน้ตจากเพจ Mitthai 1997';
+const noteBy = p => p.by === 'priv' ? 'โน้ตจากเจ้าของแอป' : p.by === 'user' ? 'โน้ตจากผู้ส่ง' : ''; // โน้ตจากข้อมูลตั้งต้น ไม่ใส่ชื่อผู้รวบรวม
 // travelmode=driving: ให้ Google คิดเส้นทางแบบรถยนต์เสมอ (ไม่ใส่ Google อาจเลือกมอเตอร์ไซค์ให้ เวลาจะเร็วเกินจริงสำหรับรถบ้าน)
 const gnav = p => `https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=driving`;
 function select(k, fly, keepScroll) {
@@ -736,7 +736,7 @@ function select(k, fly, keepScroll) {
     (p.m ? `<p class="adm mc">${ic('sleep')}<span>PT Max Camp · ปั๊มใหญ่ จอดนอนได้</span></p>` : '') +
     (p.g ? `<p class="adm lpg">${ic('gas')}<span>มีแก๊ส LPG</span></p>` : '') +
     `<div id="drive">${near ? `<p class="cd"><b>อยู่ใกล้คุณมาก</b> (ไม่ถึง 300 ม.)</p>` : driveHtml(p, cached || (navigator.onLine ? undefined : null))}</div>` +
-    (p.no ? `<blockquote class="note"><p>${esc(p.no).replace(/\n+/g, '<br>')}</p><cite>${noteBy(p)}</cite></blockquote>` : '') +
+    (p.no ? `<blockquote class="note"><p>${esc(p.no).replace(/\n+/g, '<br>')}</p>${noteBy(p) ? `<cite>${noteBy(p)}</cite>` : ''}</blockquote>` : '') +
     `<div class="acts"><a class="b go" href="${gnav(p)}" target="_blank" rel="noopener">${ic('nav')}<span>นำทาง</span></a>` +
     `<a class="b gg" href="${gmap(p)}" target="_blank" rel="noopener">${ic('ext')}<span>ดูบน Google</span></a>` +
     `<button type="button" class="b st" data-star="${p.k}" aria-pressed="${inTrip(p.k)}">${ic('star')}<span>${inTrip(p.k) ? 'อยู่ในทริปแล้ว' : 'เก็บเข้าทริป'}</span></button></div>` +
@@ -1232,7 +1232,7 @@ function renderAbout() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   $('#about').innerHTML = head('เกี่ยวกับจอดดี') +
     `<p>จอดดีช่วยหาที่นอน (อุทยาน ลานแคมป์ จุดจอดฟรี ปั๊มที่นอนได้) ที่เที่ยว ที่กิน และปั๊มเติมพลัง สำหรับคนเดินทางด้วยรถบ้านและคาร์แคมป์ทั่วไทย ใช้ฟรี ไม่ต้องสมัครสมาชิก</p>` +
-    `<p>ข้อมูลตั้งต้นจาก${esc(SRC || 'เพจ Mitthai 1997')}${SRC2 ? ' · ปั๊มแก๊ส PT LPG จาก' + esc(SRC2) : ''} · ตอนนี้มี ${TOTAL.toLocaleString('th-TH')} จุด · จุดใหม่และข้อมูลรถบ้านเติมโดยผู้ใช้ ขึ้นแอปหลังเจ้าของแอปตรวจ</p>` +
+    `<p>ตอนนี้มี ${TOTAL.toLocaleString('th-TH')} จุด · จุดใหม่และข้อมูลรถบ้านเติมโดยผู้ใช้ ขึ้นแอปหลังเจ้าของแอปตรวจ</p>` +
     `<div class="acts"><button type="button" class="b" data-addpt>${ic('pinadd')}<span>เพิ่มจุดใหม่</span></button>` +
     `<button type="button" class="b" data-open="key">${ic('key')}<span>${OV.key ? 'รหัสของฉัน' : 'ใส่รหัส'}</span></button></div>` +
     (OV.key ? `<p class="hint">ใช้รหัสของ ${esc(OV.key.who)}${OV.key.until ? ' · ถึง ' + fmtDay(OV.key.until) : ''}${OV.key.role === 'owner' ? ' · โหมดเจ้าของ' : ''}</p>` : '') +
@@ -1256,7 +1256,7 @@ $('#about').addEventListener('click', async e => {
   $('#legend').innerHTML = head('สัญลักษณ์บนแผนที่') + `<ul class="lg">` +
     CATS.map(c => li(`<span class="lgpin c-${c}">${ic(c)}</span>`, CAT[c].l)).join('') +
     li('<span class="lgcl">12</span>', 'หลายจุดอยู่ใกล้กัน กดเพื่อซูมเข้า') +
-    li('<span class="lgpin c-sleep">' + ic('sleep') + '<span class="dotnote"></span></span>', 'สี่เหลี่ยมเหลือง = มีโน้ต (จากเพจ Mitthai 1997 หรือผู้ส่ง) เปิดการ์ดเพื่ออ่าน') +
+    li('<span class="lgpin c-sleep">' + ic('sleep') + '<span class="dotnote"></span></span>', 'สี่เหลี่ยมเหลือง = มีโน้ต เปิดการ์ดเพื่ออ่าน') +
     li('<span class="lgpin c-priv">' + ic('priv') + '</span>', 'กุญแจทอง = จุดส่วนตัว เห็นเฉพาะคนที่มีรหัส') +
     li('<span class="lgpin c-sleep star">' + ic('sleep') + '</span>', 'จุดส้มมุมบน = อยู่ในทริปของฉัน') +
     li('<span class="lgme"></span>', 'ตำแหน่งของฉัน (กระพริบ = ใช้ GPS อยู่)') +
@@ -1295,7 +1295,6 @@ addEventListener('online', () => { toast('กลับมามีเน็ต�
 // ---------- เริ่มแอป ----------
 syncNight(); setView('map'); placeMe(); renderAbout();
 fetch('data/points.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(J => {
-  SRC = J.src; SRC2 = J.src2 || '';
   // fl (ป้าย): g = มีแก๊ส LPG · L = จุดจากแผนที่ปั๊ม PT LPG (ไม่มีรหัส Google → เปิดด้วยพิกัด) · m = PT Max Camp · ที่เหลือ = ป้ายปุ่มย่อย (app/sub.js)
   BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), sO: !!fl && fl.includes('o'), sT: !!fl && fl.includes('t'), m: !!fl && fl.includes('m'), tg: (fl || '').replace(/[gLmot]/g, '') }));
   rebuild(); // + ข้อมูลจากตารางที่เก็บไว้ในเครื่อง (ใช้ได้แม้ไม่มีเน็ต)
