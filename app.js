@@ -138,7 +138,10 @@ const subName = (c, k) => (SUBS[c].find(x => x[0] === k) || [])[1] || '';
 const catLine = p => p.c.map(c => CAT[c].l + (p.sk[c].length ? ' (' + p.sk[c].map(k => subName(c, k)).join(', ') + ')' : '')).join(' · ');
 const oneCat = () => st.on.size === 1 ? [...st.on][0] : null;
 const subOk = p => { const c = oneCat(); return !c || st.sub === 'all' || p.sk[c].includes(st.sub); };
-const visible = () => PTS.filter(p => p.c.some(c => st.on.has(c)) && subOk(p) && (!st.q || match(p)));
+// พื้นที่ที่เลือกจากช่องค้นหา (อำเภอ/จังหวัด) = กรองหมุด ตัวเลขปุ่ม และรายการใกล้ฉัน ให้เหลือเฉพาะในพื้นที่ (เจ้าของขอ 9 ธ.ค. แชท 18)
+const inArea = p => !st.place || (p.v === st.place.pro && (!st.place.amp || p.a === st.place.amp));
+const visibleAll = () => PTS.filter(p => p.c.some(c => st.on.has(c)) && subOk(p) && (!st.q || match(p))); // ไม่สนพื้นที่ (ใช้หาจุดใกล้สุดนอกพื้นที่)
+const visible = () => visibleAll().filter(inArea);
 const pc = p => p.c.find(c => st.on.has(c)) || p.c[0];
 const pk = p => p.by === 'priv' ? 'priv' : pc(p); // สี/ไอคอนหมุด: จุดส่วนตัวใช้กุญแจทองเสมอ
 
@@ -526,7 +529,7 @@ map.on('click', e => { if (picking) pickAt(e.latlng); });
 // ---------- ปุ่มหมวด + ค้นหา ----------
 function renderChips() {
   $('#chips').innerHTML = CATS.map(c => {
-    const n = (CNT[c] || 0).toLocaleString('th-TH');
+    const n = (st.place ? PTS.filter(p => inArea(p) && p.c.includes(c)).length : (CNT[c] || 0)).toLocaleString('th-TH');
     return `<button type="button" class="chip c-${c}" data-cat="${c}" aria-pressed="${st.on.has(c)}" aria-label="${CAT[c].l} ${n} จุด">${ic(c)}<span class="lb">${CAT[c].t}</span><span class="n">${n}</span></button>`;
   }).join('');
   // ปุ่มย่อย: โชว์เมื่อเปิดหมวดหลักหมวดเดียว · เปลี่ยนหมวด = กลับไป "ทั้งหมด"
@@ -534,7 +537,7 @@ function renderChips() {
   if (c !== st.subCat) { st.sub = 'all'; st.subCat = c; }
   if (sub.hidden === show) { sub.hidden = !show; map.invalidateSize(); } // แถวปุ่มย่อยโผล่/หาย → แผนที่สูงเปลี่ยน
   if (!show) return;
-  const ps = PTS.filter(p => p.c.includes(c)), cnt = { all: ps.length };
+  const ps = PTS.filter(p => p.c.includes(c) && inArea(p)), cnt = { all: ps.length };
   for (const p of ps) for (const k of p.sk[c]) cnt[k] = (cnt[k] || 0) + 1;
   sub.className = 'sub c-' + c;
   sub.setAttribute('aria-label', 'เลือกประเภทใน' + CAT[c].l);
@@ -544,10 +547,8 @@ function renderChips() {
 $('#chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
   const c = b.dataset.cat;
-  // กดครั้งแรกตอนเปิดทุกหมวด = ดูหมวดเดียว · กดหมวดที่เปิดอยู่หมวดเดียว = กลับมาเปิดทุกหมวด
-  if (st.on.size === CATS.length) st.on = new Set([c]);
-  else if (st.on.has(c)) { st.on.delete(c); if (!st.on.size) st.on = new Set(CATS); }
-  else st.on.add(c);
+  // กดหมวดไหน = ดูหมวดนั้นหมวดเดียว (สลับ ไม่ใช่เพิ่ม) · กดหมวดที่เปิดอยู่ซ้ำ = กลับไปเปิดทั้ง 4 หมวด (เจ้าของขอ 9 ธ.ค. แชท 18)
+  st.on = (st.on.size === 1 && st.on.has(c)) ? new Set(CATS) : new Set([c]);
   renderChips(); renderNear(); draw();
   placeHintNow();
 });
@@ -571,7 +572,7 @@ let qT = 0;
 q.addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(doSearch, 120); });
 function doSearch() {
   // ช่องค้นหาแสดงชื่อพื้นที่ที่เลือกไว้ (เช่น "อ.เมืองขอนแก่น จ.ขอนแก่น") = ป้ายบอกพื้นที่ ไม่ใช่คำกรองหมุด · พิมพ์อย่างอื่น/กด × = เลิกจำพื้นที่
-  if (st.place && q.value.trim() !== st.place.name) st.place = null;
+  if (st.place && q.value.trim() !== st.place.name) { st.place = null; renderChips(); }
   if (st.place) { st.q = ''; results.hidden = true; results.innerHTML = ''; renderNear(); draw(); return; }
   st.q = q.value.trim().toLowerCase();
   const places = st.q ? findPlaces(st.q) : [];
@@ -589,7 +590,9 @@ results.addEventListener('click', e => {
     const b = placeBounds(kind, kind === 'p' ? key : +key);
     // ล้างคำค้นหลังเลือกอำเภอ/จังหวัด — ไม่งั้นคำที่พิมพ์ (เช่น "โพธา") ยังกรองหมุดอยู่ เห็นแค่จุดที่ชื่อตรงคำนั้น (บั๊กที่เจ้าของเจอ 9 ธ.ค. แชท 18)
     const placeName = pl.querySelector('b').textContent;
-    st.place = { name: placeName, b };
+    const d = kind === 'd' ? GEO.dist[+key] : null;
+    st.place = { name: placeName, b, pro: d ? d.pro : key, amp: d ? d.amp : '' };
+    renderChips();
     q.value = placeName; doSearch();
     if (reduced) map.fitBounds(b, { padding: [20, 20] }); else map.flyToBounds(b, { padding: [20, 20], duration: 0.7 });
     return placeEmptyHint(b, placeName);
@@ -599,8 +602,9 @@ results.addEventListener('click', e => {
 
 // อำเภอ/จังหวัดที่เลือกไม่มีจุดในหมวดที่เปิดอยู่ → บอกตรง ๆ + ปุ่มไปดูจุดที่ใกล้ที่สุด (แผนที่ว่างเฉย ๆ ดูเหมือนแอปเสีย)
 function placeEmptyHint(b, placeName) {
-  const ps = visible();
-  if (!ps.length || ps.some(p => b.contains([p.la, p.lo]))) return;
+  if (visible().length) return;
+  const ps = visibleAll();
+  if (!ps.length) return;
   const c = b.getCenter();
   let best = null, bd = 1e9;
   for (const p of ps) { const d = km(c.lat, c.lng, p.la, p.lo); if (d < bd) { bd = d; best = p; } }
@@ -627,11 +631,13 @@ const NEAR_KM = 50;
 let nearShown = 60;
 function renderNearHead(n) {
   if (n != null) renderNearHead.n = n;
-  $('#nearSub').textContent = `ใน ${NEAR_KM} กม. รอบ${meLabel()} · ${(renderNearHead.n || 0).toLocaleString('th-TH')} จุด`;
+  const n2 = (renderNearHead.n || 0).toLocaleString('th-TH');
+  // เลือกพื้นที่ไว้ = รายการทั้งพื้นที่ เรียงจากใกล้ตัวไปไกล
+  $('#nearSub').textContent = st.place ? `ใน ${st.place.name} · ${n2} จุด · เรียงจากใกล้${meLabel()}` : `ใน ${NEAR_KM} กม. รอบ${meLabel()} · ${n2} จุด`;
 }
 function renderNear() {
   if (!PTS.length) return;
-  const all = visible().sort((a, b) => a.d - b.d), ps = all.filter(p => p.d <= NEAR_KM);
+  const all = visible().sort((a, b) => a.d - b.d), ps = st.place ? all : all.filter(p => p.d <= NEAR_KM);
   renderNearHead(ps.length);
   let html = '';
   if (me.src === 'sample') html += `<p class="hint">ยังไม่รู้ตำแหน่งจริงของคุณ รายการนี้นับจาก${esc(SAMPLE.place)} (ตัวอย่าง) · <button type="button" class="lnk" data-locate>ใช้ตำแหน่งจริง</button></p>`;
@@ -640,7 +646,8 @@ function renderNear() {
     if (ps.length > nearShown) html += `<button type="button" class="b more" data-more>ดูเพิ่มอีก ${Math.min(60, ps.length - nearShown)} จุด (เหลือ ${ps.length - nearShown})</button>`;
   } else if (all.length) {
     html += `<p class="empty">ไม่มีจุดในหมวดที่เลือกภายใน ${NEAR_KM} กม. · จุดที่ใกล้ที่สุด:</p>` + all.slice(0, 10).map(row).join('');
-  } else html += '<p class="empty">ไม่มีจุดในหมวดที่เลือก กดปุ่มหมวดด้านบนเพื่อเปิดเพิ่ม</p>';
+  } else html += st.place ? `<p class="empty">${esc(st.place.name)} ยังไม่มีจุดในหมวดที่เลือก · ลองหมวดอื่น หรือกด × ในช่องค้นหาเพื่อดูทั้งประเทศ</p>`
+    : '<p class="empty">ไม่มีจุดในหมวดที่เลือก กดปุ่มหมวดด้านบนเพื่อเปิดเพิ่ม</p>';
   $('#nearList').innerHTML = html;
 }
 $('#nearList').addEventListener('click', e => {
