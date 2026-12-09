@@ -849,6 +849,8 @@ function busy(btn, txt) {
   else if (btn.dataset.t) { btn.disabled = false; btn.innerHTML = btn.dataset.t; }
 }
 
+// ปั๊ม PT ที่คนส่งเข้ามา: ชื่อหรือโน้ตบอกแก๊ส (แก๊ส/LPG) = ติดป้าย LPG (เจ้าของบอก 9 ธ.ค. แชท 16) · ไม่ดูคำอังกฤษ "Gas" เพราะ Google ตั้งชื่อปั๊มน้ำมันว่า "PT Gas Station" เยอะ · "ไม่มีแก๊ส" ไม่ติด
+const hasGas = s => /lpg|แอลพีจี|แก๊ส|แก็ส|ก๊าซ/i.test(s) && !/ไม่มี\s*(ปั[๊้]ม)?\s*(แก๊ส|แก็ส|ก๊าซ|lpg|แอลพีจี)/i.test(s);
 // รวมข้อมูล: จุดตั้งต้น + ที่อนุมัติแล้ว (จุดใหม่ / เติม / แก้ / ปิด) + จุดส่วนตัว → PTS ใหม่ แล้ววาดทุกหน้าใหม่
 function rebuild() {
   const pub = OV.pub || {}, key = OV.key, closed = new Set(pub.closed || []), fix = new Map();
@@ -861,7 +863,7 @@ function rebuild() {
     fix.set(f.id, o);
   }
   const list = BASE.slice();
-  for (const a of pub.add || []) if (CAT[a.c]) list.push({ pid: a.id, n: a.n, la: a.la, lo: a.lo, c: [a.c], a: '', v: '', no: a.no || '', by: 'user', t: a.t, rv: a.rv && Object.keys(a.rv).length ? a.rv : null, rt: a.t });
+  for (const a of pub.add || []) if (CAT[a.c]) list.push({ pid: a.id, n: a.n, la: a.la, lo: a.lo, c: [a.c], a: '', v: '', no: a.no || '', by: 'user', t: a.t, rv: a.rv && Object.keys(a.rv).length ? a.rv : null, rt: a.t, g: a.c === 'pt' && hasGas(a.n + ' ' + (a.no || '')) ? 1 : 0 });
   if (key && key.priv) for (const x of key.priv) list.push({ pid: 'pv-' + x.id, n: x.n, la: x.la, lo: x.lo, c: [CAT[x.c] ? x.c : 'sleep'], a: '', v: '', no: x.no || '', by: 'priv' });
   const selPid = st.sel != null && byK.get(st.sel) ? byK.get(st.sel).pid : null;
   PTS = list.filter(b => !closed.has(b.pid)).map((b, k) => {
