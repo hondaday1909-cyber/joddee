@@ -701,7 +701,8 @@ function driveHtml(p, road) {
 
 // ---------- การ์ดรายละเอียด ----------
 // จุดจากเพจมีรหัสสถานที่ของ Google (ftid) · จุดที่ผู้ใช้เพิ่ม/จุดส่วนตัวไม่มี → เปิดด้วยพิกัด
-const gmap = p => p.by || p.sL || p.sO ? `https://www.google.com/maps/search/?api=1&query=${p.la},${p.lo}` : `https://www.google.com/maps?ftid=${encodeURIComponent(p.pid)}`;
+// ป้าย t: pid = gpid:รหัสสถานที่ Google → เปิดร้านนั้นตรง ๆ
+const gmap = p => p.sT ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.n)}&query_place_id=${p.pid.slice(5)}` : p.by || p.sL || p.sO ? `https://www.google.com/maps/search/?api=1&query=${p.la},${p.lo}` : `https://www.google.com/maps?ftid=${encodeURIComponent(p.pid)}`;
 const RV_KEYS = ['ไฟ', 'น้ำ', 'ห้องน้ำ', 'ที่ทิ้งน้ำเสีย', 'สัตว์เลี้ยงเข้าได้', 'ทางเข้า', 'ราคา']; // ต้องตรงกับ backend/Code.gs
 const rvVal = (k, v) => k === 'ราคา' && /^\d+$/.test(v) ? (+v ? (+v).toLocaleString('th-TH') + ' บาท/คืน' : 'ฟรี') : v;
 function rvHtml(p) {
@@ -716,6 +717,7 @@ function srcHtml(p) {
   if (p.by === 'user') return `<p class="src">ที่มา: ผู้ใช้จอดดีส่งเข้ามา${p.t ? ' · ตรวจแล้ว ' + fmtDay(p.t) : ''}</p>`;
   if (p.sL) return `<p class="src">ที่มา: ${esc(SRC2)} · ข้อมูลอาจไม่ใช่ล่าสุด</p>`;
   if (p.sO) return '<p class="src">ที่มา: ทีมจอดดีเติม · พิกัดจาก © ผู้ร่วมสร้าง OpenStreetMap (ODbL)</p>';
+  if (p.sT) return '<p class="src">ที่มา: ทีมจอดดีเติม</p>';
   return `<p class="src">ที่มา: ${esc(SRC)} (ลิสต์ ${p.raw.map(x => RAW_TH[x]).join(', ')})</p>`;
 }
 const RAW_TH = { sleep: 'จุดจอดนอน', free: 'จุดจอดฟรี', tour: 'จุดจอดเที่ยว', eat: 'จุดจอดกิน', pt: 'ปั๊ม PT' }; // ชื่อลิสต์ Google Maps ของเพจ
@@ -1296,7 +1298,7 @@ syncNight(); setView('map'); placeMe(); renderAbout();
 fetch('data/points.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(J => {
   SRC = J.src; SRC2 = J.src2 || '';
   // fl (ป้าย): g = มีแก๊ส LPG · L = จุดจากแผนที่ปั๊ม PT LPG (ไม่มีรหัส Google → เปิดด้วยพิกัด) · m = PT Max Camp · ที่เหลือ = ป้ายปุ่มย่อย (app/sub.js)
-  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), sO: !!fl && fl.includes('o'), m: !!fl && fl.includes('m'), tg: (fl || '').replace(/[gLmo]/g, '') }));
+  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), sO: !!fl && fl.includes('o'), sT: !!fl && fl.includes('t'), m: !!fl && fl.includes('m'), tg: (fl || '').replace(/[gLmot]/g, '') }));
   rebuild(); // + ข้อมูลจากตารางที่เก็บไว้ในเครื่อง (ใช้ได้แม้ไม่มีเน็ต)
   startGps(false); // ขอ GPS ตั้งแต่เปิดแอป (เบราว์เซอร์ถามครั้งแรกครั้งเดียว)
   syncPub(); refreshKey(); // มีเน็ต → ถามตารางว่ามีอะไรใหม่ / รหัสยังใช้ได้ไหม
