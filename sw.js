@@ -5,13 +5,13 @@
 //    เจ้าของเลือก 8 ธ.ค. 2569 ให้ถือว่าเป็นแอปมือถือ + ส่งอีเมลถาม Stadia · ถ้าเขาตอบว่าไม่ได้ → เปลี่ยนเป็นเก็บตาม cache-control 6 ชม.)
 // - ฟอนต์: เก็บครั้งแรกที่โหลด
 // แก้ไฟล์แอปแล้วต้องเปลี่ยนเลข VERSION ทุกครั้ง ไม่งั้นเครื่องผู้ใช้จะได้ของเก่า
-const VERSION = 'jd-2026-12-09f';
+const VERSION = 'jd-2026-12-09g';
 const APP = 'jd-app-' + VERSION, TILES = 'jd-tiles-v2', FONTS = 'jd-fonts-v1';
 const MAX_BYTES = 90e6, TRIM_TO = 80e6; // เกิน 90 MB → ลบแผ่นเก่าสุดจนเหลือ 80 MB
 // ต้องตรงกับลิงก์ฟอนต์ใน index.html
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans+Thai:wght@500;600&display=swap';
 const FILES = [
-  './', 'index.html', 'app.css', 'app.js', 'lib/leaflet.js', 'lib/leaflet.css',
+  './', 'index.html', 'app.css', 'sub.js', 'app.js', 'lib/leaflet.js', 'lib/leaflet.css',
   'data/points.json', 'data/geo.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];

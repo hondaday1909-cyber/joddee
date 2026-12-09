@@ -36,7 +36,7 @@ button{cursor:pointer}
 .find input::placeholder{color:var(--mute)}
 #results{position:fixed;left:8px;right:8px;top:calc(68px + env(safe-area-inset-top));background:var(--panel);border:2px solid var(--line);border-radius:14px;max-height:60vh;overflow:auto;padding:4px 10px;z-index:6}
 .top>button{width:52px;height:52px;flex:none;border:0;border-radius:14px;background:var(--panel2);display:grid;place-items:center}
-.chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:0 8px 8px;background:var(--bg)}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 8px 8px;background:var(--bg)}
 .chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:84px;border:2px solid var(--c);border-radius:14px;background:var(--c);color:var(--bg);font:700 21px/1.15 "IBM Plex Sans Thai",sans-serif;padding:5px 2px}
 .chip .i{width:30px;height:30px}
 .chip .lb{white-space:nowrap}
@@ -45,16 +45,20 @@ button{cursor:pointer}
 .chip[aria-pressed=false]{background:var(--panel);color:var(--mute);border-color:var(--line)}
 .chip[aria-pressed=false] .i{color:var(--c)}
 .c-priv{--c:var(--c-priv)}.c-sleep{--c:var(--c-sleep)}.c-free{--c:var(--c-free)}.c-tour{--c:var(--c-tour)}.c-eat{--c:var(--c-eat)}.c-pt{--c:var(--c-pt)}
-/* ปุ่มย่อยปั๊ม PT (โชว์เมื่อเปิดหมวดปั๊ม PT หมวดเดียว) · ปุ่มสูง 48px กดง่ายบนมือถือ */
-.sub{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 8px 8px;background:var(--bg)}
+/* ปุ่มย่อยทุกหมวด (โชว์เมื่อเปิดหมวดหลักหมวดเดียว) · 4–5 ปุ่มในแถวเดียว กว้างตามชื่อ · ชื่อยาวตัดบรรทัดหลัง · · ปุ่มสูงอย่างน้อย 52px */
+.sub{display:flex;gap:5px;padding:0 8px 8px;background:var(--bg)}
 .sub[hidden]{display:none}
-.sb{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 4px;min-height:52px;padding:4px 2px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:700 16px/1.1 "IBM Plex Sans Thai",sans-serif;white-space:nowrap}
+.sb{flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 4px;min-height:52px;padding:4px 3px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:700 16px/1.1 "IBM Plex Sans Thai",sans-serif;text-align:center}
+.sb span{white-space:nowrap}
 .sb .i{width:20px;height:20px;color:var(--c)}
 .sb b{flex-basis:100%;text-align:center;font:700 13px/1 "Chakra Petch",sans-serif;color:var(--mute)}
-@media(max-width:400px){.sb{font-size:15px}.sb .i{width:18px;height:18px}}
+/* จอมือถือ: ไอคอน / ชื่อ (ตัดบรรทัดหลัง ·) / ตัวเลข เรียงลงล่าง · ปุ่มกว้างตามชื่อ ไม่ตัดตัวหนังสือ */
+@media(max-width:480px){.sub{gap:4px;padding:0 6px 8px}.sb{flex-direction:column;flex-wrap:nowrap;gap:2px;padding:4px 2px;font-size:14px}.sb .i{width:18px;height:18px;flex:none}.sb span{white-space:normal;line-height:1.3}.sb b{flex-basis:auto;font-size:12px}}
+@media(max-width:374px){.sb{font-size:13px}}
+@media(min-width:481px){.sb{flex:1 1 0}} /* จอกว้าง: ปุ่มย่อยกว้างเท่ากัน */
 .sb[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--bg)}
 .sb[aria-pressed=true] .i,.sb[aria-pressed=true] b{color:var(--bg)}
-.sb-lpg .i{color:var(--c-eat)}.sb-mc .i{color:var(--c-sleep)}
+.sb-lpg .i{color:var(--c-eat)}.sb-mc .i{color:var(--c-sleep)}.sb-free .i{color:var(--c-free)}.sb-pump .i{color:var(--c-pt)}
 .adm.mc .i{color:var(--c-sleep)} /* เต็นท์ = Max Camp นอนได้ */
 main{flex:1;position:relative;overflow:hidden}
 

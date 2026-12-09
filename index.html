@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>จอดดี — หาจุดจอดรถบ้าน คาร์แคมป์</title>
-<meta name="description" content="จอดดี หาจุดจอดนอน จุดจอดฟรี ที่เที่ยว ที่กิน และปั๊ม PT สำหรับรถบ้านและคาร์แคมป์ทั่วไทย ใช้ได้แม้ไม่มีเน็ต">
+<meta name="description" content="จอดดี หาที่นอน (อุทยาน ลานแคมป์ จุดจอดฟรี) ที่เที่ยว ที่กิน และปั๊มเติมพลัง สำหรับรถบ้านและคาร์แคมป์ทั่วไทย ใช้ได้แม้ไม่มีเน็ต">
 <meta name="theme-color" content="#0b1712">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -43,7 +43,7 @@
     <button type="button" id="night" aria-label="โหมดกลางวัน"></button>
   </header>
   <nav id="chips" class="chips" aria-label="เลือกหมวด"></nav>
-  <nav id="sub" class="sub c-pt" aria-label="เลือกประเภทปั๊ม PT" hidden></nav>
+  <nav id="sub" class="sub" aria-label="เลือกประเภท" hidden></nav>
   <main>
     <div class="mapwrap">
       <div id="map" class="map" aria-label="แผนที่ ลากเพื่อเลื่อน ถ่างนิ้วหรือใช้ปุ่มบวกลบเพื่อซูม"></div>
@@ -85,6 +85,7 @@
 <div id="toast" role="status" hidden></div>
 <noscript><p style="padding:16px">จอดดีต้องเปิด JavaScript ในเบราว์เซอร์ก่อนใช้งาน</p></noscript>
 <script src="lib/leaflet.js"></script>
+<script src="sub.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

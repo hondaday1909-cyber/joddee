@@ -8,14 +8,17 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* เครื่องไม่ให้เก็บ ก็ใช้ต่อได้ */ } },
 };
+// หมวดหลัก 4 ปุ่ม (เจ้าของตอบ "ผ่าน" 9 ธ.ค. 2569 แชท 16): รวม "นอน" + "ฟรี" เดิมเป็น "ที่นอน" (ฟรีเป็นราคา ไม่ใช่ประเภทสถานที่)
+// ข้อมูล (points.json · ตาราง Sheets · จุดส่วนตัว) ยังเก็บ 5 หมวดเดิม (sleep free tour eat pt) → แอปแปลงตอนรวมข้อมูล (mainCats ใน rebuild)
+// "เติมพลัง" = ปั๊ม PT เดิม · ชื่อเต็ม "แวะปั๊มเติมพลัง" ใช้ในการ์ด/คำอธิบาย ไม่ใส่บนปุ่ม (ยาวเกินจอมือถือ)
 const CAT = {
-  sleep: { t: 'นอน', l: 'จุดจอดนอน' },
-  free: { t: 'ฟรี', l: 'จุดจอดฟรี' },
-  tour: { t: 'เที่ยว', l: 'จุดเที่ยว' },
-  eat: { t: 'กิน', l: 'จุดกิน' },
-  pt: { t: 'ปั๊ม PT', l: 'ปั๊ม PT' },
+  sleep: { t: 'ที่นอน', l: 'ที่นอน' },
+  tour: { t: 'ที่เที่ยว', l: 'ที่เที่ยว' },
+  eat: { t: 'ที่กิน', l: 'ที่กิน' },
+  pt: { t: 'เติมพลัง', l: 'แวะปั๊มเติมพลัง' },
 };
 const CATS = Object.keys(CAT);
+const RAW_CATS = ['sleep', 'free', 'tour', 'eat', 'pt']; // หมวดในข้อมูล
 const ICONS = {
   sleep: '<path d="M5.6 19.5 12.7 4.6M18.4 19.5 11.3 4.6M3.6 19.5h16.8"/><path d="M12 12.6 9.6 19.5h4.8z" fill="currentColor" stroke-width="1.2"/><path d="M18.9 2.6a2.7 2.7 0 1 0 2.2 4 2.2 2.2 0 0 1-2.2-4z" fill="currentColor" stroke="none"/>',
   place: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
@@ -41,6 +44,15 @@ const ICONS = {
   pinadd: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M12 7v6M9 10h6"/>',
   ok: '<path d="M5 12.5 10 17 19 7"/>',
   gas: '<path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-2.5 4-2.5 5.5C10 9 9 7.5 9 6c-2 2-3 5-3 9a6 6 0 0 0 6 6z"/><path d="M12 21a2.5 2.5 0 0 0 2.5-2.5c0-1.8-1.3-2.8-2.5-4.5-1.2 1.7-2.5 2.7-2.5 4.5A2.5 2.5 0 0 0 12 21z"/>', // มีแก๊ส LPG
+  // ไอคอนปุ่มย่อย
+  tree: '<path d="M12 2.5 6.5 10h3L5 16.5h14L14.5 10h3z"/><path d="M12 16.5v5"/>',
+  temple: '<path d="M12 2.5v3M8.8 9.5a3.2 3.5 0 0 1 6.4 0M6.5 13c0-2 2.5-3.5 5.5-3.5s5.5 1.5 5.5 3.5M4.5 20.5h15M6.5 20.5V13h11v7.5M10.5 20.5v-4h3v4"/>',
+  shop: '<path d="M4 9.5 5.5 4h13L20 9.5M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0M5.5 12v8.5h13V12M10 20.5V15h4v5.5"/>',
+  sprout: '<path d="M12 21v-9M12 12C12 8 9 5.5 5 5.5c0 4 3 6.5 7 6.5zM12 14.5c0-3.5 2.6-5.5 6.5-5.5 0 3.5-2.6 5.5-6.5 5.5z"/>',
+  food: '<path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.5 1.5-3.5 4-3.5 8h3.5"/>',
+  noodle: '<path d="M3.5 12h17a8.5 8.5 0 0 1-17 0z"/><path d="m9 10 10-7M12.5 10l8-5"/>',
+  cup: '<path d="M4.5 9h12v5.5a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM16.5 10.5h1.5a2.5 2.5 0 0 1 0 5h-1.5M8 3.5c0 1.5 1.2 1.5 1.2 3M12 3.5c0 1.5 1.2 1.5 1.2 3"/>',
+  cart: '<path d="M3 4h2.5l2.2 10.5h10.6L20.5 7H6.6"/><circle cx="9.5" cy="19" r="1.6"/><circle cx="16.5" cy="19" r="1.6"/>',
 };
 const ic = (k, cls) => `<svg class="${cls || 'i'}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -87,19 +99,45 @@ function fmtHM(r) {
 // BASE = จุดตั้งต้นจาก points.json · PTS = BASE + ข้อมูลจากตาราง (อนุมัติแล้ว) + จุดส่วนตัว (rebuild)
 // p.by: ไม่มี = จากเพจ · 'user' = ผู้ใช้ส่งเข้ามา (อนุมัติแล้ว) · 'priv' = จุดส่วนตัว (เห็นเฉพาะคนมีรหัส)
 let BASE = [], PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {}, SRC = '', SRC2 = '';
-const st = { on: new Set(CATS), q: '', sel: null, view: 'map', sub: 'all' };
+const st = { on: new Set(CATS), q: '', sel: null, view: 'map', sub: 'all', subCat: null };
 const BKK = 'กรุงเทพมหานคร';
 const admTxt = (a, v) => !v ? '' : v === BKK ? `เขต${a} กรุงเทพฯ` : `อ.${a} จ.${v}`;
 const bareQ = s => s.replace(/^(จังหวัด|อำเภอ|จ\.|อ\.|เขต)\s*/, '');
 const GAS_Q = /^(แก๊ส|แก็ส|แกส|ก๊าซ|lpg|ปั๊มแก๊ส|ปั้มแก๊ส)$/; // พิมพ์ "แก๊ส" = ปั๊มที่มีป้าย LPG ทุกจุด (ชื่อบางจุดไม่มีคำนี้)
 // ค้นคำว่าแก๊ส = ดูป้าย LPG อย่างเดียว ไม่ดูชื่อ (ชื่อบางจุดเขียนว่า "ไม่มีแก๊ส" เช่น PT เชียงคำ)
 const match = p => { if (GAS_Q.test(st.q)) return !!p.g; const b = bareQ(st.q); return p.nl.includes(st.q) || (b && p.v && (p.a.includes(b) || p.v.includes(b))); };
-// ปุ่มย่อยในหมวดปั๊ม PT (เจ้าของสั่ง 9 ธ.ค. 2569): น้ำมัน · แก๊ส LPG · Max Camp (ปั๊มใหญ่ นอนได้) · โชว์เมื่อเปิดหมวดปั๊ม PT หมวดเดียว
-// Max Camp ที่มีแก๊สด้วย อยู่ทั้งกลุ่มแก๊สและ Max Camp (เจ้าของสั่ง 9 ธ.ค. แชท 16) · ปั๊ม EV อยู่กลุ่มน้ำมัน (ไม่มีปั๊ม EV อย่างเดียว)
-const SUBS = [['all', 'ทั้งหมด', 'pt'], ['oil', 'น้ำมัน', 'pt'], ['lpg', 'แก๊ส LPG', 'gas'], ['mc', 'Max Camp', 'sleep']];
-const inSub = (p, k) => k === 'all' || (k === 'mc' ? !!p.m : k === 'lpg' ? !!p.g : !p.m && !p.g);
-const ptOnly = () => st.on.size === 1 && st.on.has('pt');
-const subOk = p => st.sub === 'all' || !ptOnly() || inSub(p, st.sub);
+// ---------- ปุ่มย่อยทุกหมวด (เจ้าของตอบ "ผ่าน" 9 ธ.ค. 2569 แชท 16 · สเปก หัวข้อ "หมวดหลัก + ปุ่มย่อย") ----------
+// โชว์เมื่อเปิดหมวดหลักหมวดเดียว · [คีย์, ชื่อบนปุ่ม, ไอคอน]
+// จัดจุดเข้าปุ่มจากคำในชื่อ (app/sub.js) → ป้ายตัวอักษร p.tg · ผิดได้ราว 1 ใน 10
+const SUBS = {
+  // อุทยาน = ป่ารัฐ · แคมป์·ที่พัก = รับที่เหลือ (รวมจุดที่นอนที่ส่งเข้ามาใหม่) · จอดฟรี/ปั๊ม = จุดจากลิสต์ฟรีเดิม แยกปั๊มออก
+  // Max Camp อยู่ทั้ง "ปั๊ม" ที่นี่ และในเติมพลัง (ตั้งใจ) · ปั๊ม PT ที่ไม่อยู่ลิสต์ฟรี (แก๊ส/น้ำมันเฉย ๆ) ไม่อยู่หมวดที่นอน
+  sleep: [['all', 'ทั้งหมด', 'sleep'], ['park', 'อุทยาน', 'tree'], ['camp', 'แคมป์·ที่พัก', 'sleep'], ['free', 'จอดฟรี', 'free'], ['pump', 'ปั๊ม', 'pt']],
+  // จุดที่แยกไม่ได้ โผล่เฉพาะ "ทั้งหมด" (ไม่มีปุ่ม "อื่น ๆ")
+  tour: [['all', 'ทั้งหมด', 'tour'], ['nature', 'ธรรมชาติ', 'tour'], ['temple', 'วัด·ประวัติศาสตร์', 'temple'], ['market', 'ตลาด·ชุมชน', 'shop'], ['farm', 'ฟาร์ม·สวน', 'sprout']],
+  // ร้านอาหาร = รับที่เหลือ
+  eat: [['all', 'ทั้งหมด', 'eat'], ['food', 'ร้านอาหาร', 'food'], ['noodle', 'ก๋วยเตี๋ยว', 'noodle'], ['cafe', 'คาเฟ่', 'cup'], ['supply', 'ตุนเสบียง', 'cart']],
+  // Max Camp ที่มีแก๊สด้วย อยู่ทั้งแก๊สและ Max Camp (เจ้าของสั่ง 9 ธ.ค. แชท 16) · ปั๊ม EV อยู่กลุ่มน้ำมัน (ไม่มีปั๊ม EV อย่างเดียว)
+  pt: [['all', 'ทั้งหมด', 'pt'], ['oil', 'น้ำมัน', 'pt'], ['lpg', 'แก๊ส LPG', 'gas'], ['mc', 'Max Camp', 'sleep']],
+};
+const TOUR_TG = { N: 'nature', W: 'temple', K: 'market', F: 'farm' }, EAT_TG = { S: 'supply', O: 'noodle', C: 'cafe' };
+// ปุ่มย่อยของจุดในหมวดหลัก c (คำนวณครั้งเดียวตอนรวมข้อมูล เก็บใน p.sk)
+function subKeys(p, c) {
+  const tg = p.tg || '';
+  if (c === 'sleep') {
+    const park = tg.includes('P'), pump = tg.includes('U') || p.m || p.raw.includes('pt');
+    return [park && 'park', !park && !p.fr && 'camp', p.fr && !pump && 'free', p.fr && pump && 'pump'].filter(Boolean);
+  }
+  if (c === 'tour') { const t = [...tg].find(x => TOUR_TG[x]); return t ? [TOUR_TG[t]] : []; }
+  if (c === 'eat') { const t = [...tg].find(x => EAT_TG[x]); return [t ? EAT_TG[t] : 'food']; }
+  if (c === 'pt') return [p.m && 'mc', p.g && 'lpg', !p.m && !p.g && 'oil'].filter(Boolean);
+  return [];
+}
+const subName = (c, k) => (SUBS[c].find(x => x[0] === k) || [])[1] || '';
+// ชื่อหมวด + ปุ่มย่อย เช่น "ที่นอน (ปั๊ม) · แวะปั๊มเติมพลัง (Max Camp)" — ใช้บนการ์ด
+const catLine = p => p.c.map(c => CAT[c].l + (p.sk[c].length ? ' (' + p.sk[c].map(k => subName(c, k)).join(', ') + ')' : '')).join(' · ');
+const oneCat = () => st.on.size === 1 ? [...st.on][0] : null;
+const subOk = p => { const c = oneCat(); return !c || st.sub === 'all' || p.sk[c].includes(st.sub); };
 const visible = () => PTS.filter(p => p.c.some(c => st.on.has(c)) && subOk(p) && (!st.q || match(p)));
 const pc = p => p.c.find(c => st.on.has(c)) || p.c[0];
 const pk = p => p.by === 'priv' ? 'priv' : pc(p); // สี/ไอคอนหมุด: จุดส่วนตัวใช้กุญแจทองเสมอ
@@ -474,14 +512,17 @@ function renderChips() {
     const n = (CNT[c] || 0).toLocaleString('th-TH');
     return `<button type="button" class="chip c-${c}" data-cat="${c}" aria-pressed="${st.on.has(c)}" aria-label="${CAT[c].l} ${n} จุด">${ic(c)}<span class="lb">${CAT[c].t}</span><span class="n">${n}</span></button>`;
   }).join('');
-  // ปุ่มย่อยปั๊ม PT
-  const sub = $('#sub'), show = ptOnly();
-  if (!show) st.sub = 'all';
+  // ปุ่มย่อย: โชว์เมื่อเปิดหมวดหลักหมวดเดียว · เปลี่ยนหมวด = กลับไป "ทั้งหมด"
+  const sub = $('#sub'), c = oneCat(), show = !!c;
+  if (c !== st.subCat) { st.sub = 'all'; st.subCat = c; }
   if (sub.hidden === show) { sub.hidden = !show; map.invalidateSize(); } // แถวปุ่มย่อยโผล่/หาย → แผนที่สูงเปลี่ยน
   if (!show) return;
-  const pt = PTS.filter(p => p.c.includes('pt')), cnt = {};
-  for (const [k] of SUBS) cnt[k] = pt.filter(p => inSub(p, k)).length;
-  sub.innerHTML = SUBS.map(([k, t, i]) => `<button type="button" class="sb sb-${k}" data-sub="${k}" aria-pressed="${st.sub === k}">${ic(i)}<span>${t}</span><b>${(cnt[k] || 0).toLocaleString('th-TH')}</b></button>`).join('');
+  const ps = PTS.filter(p => p.c.includes(c)), cnt = { all: ps.length };
+  for (const p of ps) for (const k of p.sk[c]) cnt[k] = (cnt[k] || 0) + 1;
+  sub.className = 'sub c-' + c;
+  sub.setAttribute('aria-label', 'เลือกประเภทใน' + CAT[c].l);
+  // ชื่อที่มี · ตัดบรรทัดหลัง · ได้ (ปุ่มแคบบนมือถือ)
+  sub.innerHTML = SUBS[c].map(([k, t, i]) => `<button type="button" class="sb sb-${k}" data-sub="${k}" aria-pressed="${st.sub === k}">${ic(i)}<span>${t.replace('·', '·<wbr>')}</span><b>${(cnt[k] || 0).toLocaleString('th-TH')}</b></button>`).join('');
 }
 $('#chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
@@ -621,8 +662,9 @@ function srcHtml(p) {
   if (p.by === 'priv') return '<p class="src">จุดส่วนตัวจากเจ้าของแอป · เห็นเฉพาะคนที่มีรหัส</p>';
   if (p.by === 'user') return `<p class="src">ที่มา: ผู้ใช้จอดดีส่งเข้ามา${p.t ? ' · ตรวจแล้ว ' + fmtDay(p.t) : ''}</p>`;
   if (p.sL) return `<p class="src">ที่มา: ${esc(SRC2)} · ข้อมูลอาจไม่ใช่ล่าสุด</p>`;
-  return `<p class="src">ที่มา: ${esc(SRC)} (${p.c.map(x => CAT[x].l).join(', ')})</p>`;
+  return `<p class="src">ที่มา: ${esc(SRC)} (ลิสต์ ${p.raw.map(x => RAW_TH[x]).join(', ')})</p>`;
 }
+const RAW_TH = { sleep: 'จุดจอดนอน', free: 'จุดจอดฟรี', tour: 'จุดจอดเที่ยว', eat: 'จุดจอดกิน', pt: 'ปั๊ม PT' }; // ชื่อลิสต์ Google Maps ของเพจ
 const noteBy = p => p.by === 'priv' ? 'โน้ตจากเจ้าของแอป' : p.by === 'user' ? 'โน้ตจากผู้ส่ง' : 'โน้ตจากเพจ Mitthai 1997';
 // travelmode=driving: ให้ Google คิดเส้นทางแบบรถยนต์เสมอ (ไม่ใส่ Google อาจเลือกมอเตอร์ไซค์ให้ เวลาจะเร็วเกินจริงสำหรับรถบ้าน)
 const gnav = p => `https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=driving`;
@@ -633,7 +675,7 @@ function select(k, fly, keepScroll) {
   card.className = 'card c-' + pk(p);
   const cached = routeCache[rKey(p)];
   const near = p.d < 0.3, priv = p.by === 'priv';
-  card.innerHTML = `<div class="ch"><p class="cc">${ic(pk(p))}<span>${priv ? 'จุดส่วนตัว · ' : ''}${p.c.map(x => CAT[x].l).join(' · ')}${priv ? ' · เห็นเฉพาะคนมีรหัส' : ''}</span></p>` +
+  card.innerHTML = `<div class="ch"><p class="cc">${ic(pk(p))}<span>${priv ? 'จุดส่วนตัว · ' : ''}${esc(catLine(p))}${priv ? ' · เห็นเฉพาะคนมีรหัส' : ''}</span></p>` +
     `<button type="button" class="x" data-close aria-label="ปิดการ์ด">${ic('close')}</button></div>` +
     `<h2>${esc(p.n)}</h2>` + (p.v ? `<p class="adm">${ic('place')}<span>${esc(admTxt(p.a, p.v))}</span></p>` : '') +
     (p.m ? `<p class="adm mc">${ic('sleep')}<span>PT Max Camp · ปั๊มใหญ่ จอดนอนได้</span></p>` : '') +
@@ -859,18 +901,23 @@ function rebuild() {
     if (f.rv && Object.keys(f.rv).length) { o.rv = Object.assign(o.rv || {}, f.rv); o.rt = f.t; }
     if (f.n) o.n = f.n;
     if (f.la != null && f.lo != null) { o.la = f.la; o.lo = f.lo; o.moved = 1; }
-    if (f.c && CAT[f.c]) o.c = [f.c];
+    if (f.c && RAW_CATS.includes(f.c)) o.c = [f.c];
     fix.set(f.id, o);
   }
   const list = BASE.slice();
-  for (const a of pub.add || []) if (CAT[a.c]) list.push({ pid: a.id, n: a.n, la: a.la, lo: a.lo, c: [a.c], a: '', v: '', no: a.no || '', by: 'user', t: a.t, rv: a.rv && Object.keys(a.rv).length ? a.rv : null, rt: a.t, g: a.c === 'pt' && hasGas(a.n + ' ' + (a.no || '')) ? 1 : 0 });
-  if (key && key.priv) for (const x of key.priv) list.push({ pid: 'pv-' + x.id, n: x.n, la: x.la, lo: x.lo, c: [CAT[x.c] ? x.c : 'sleep'], a: '', v: '', no: x.no || '', by: 'priv' });
+  for (const a of pub.add || []) if (RAW_CATS.includes(a.c)) list.push({ pid: a.id, n: a.n, la: a.la, lo: a.lo, c: [a.c], a: '', v: '', no: a.no || '', by: 'user', t: a.t, rv: a.rv && Object.keys(a.rv).length ? a.rv : null, rt: a.t, g: a.c === 'pt' && hasGas(a.n + ' ' + (a.no || '')) ? 1 : 0 });
+  if (key && key.priv) for (const x of key.priv) list.push({ pid: 'pv-' + x.id, n: x.n, la: x.la, lo: x.lo, c: [RAW_CATS.includes(x.c) ? x.c : 'sleep'], a: '', v: '', no: x.no || '', by: 'priv' });
   const selPid = st.sel != null && byK.get(st.sel) ? byK.get(st.sel).pid : null;
   PTS = list.filter(b => !closed.has(b.pid)).map((b, k) => {
     const f = fix.get(b.pid), p = Object.assign({}, b, f || {}, { k, d: 0 });
     if (f && f.rv && b.rv) p.rv = Object.assign({}, b.rv, f.rv);
     if (GEO && (!p.v || p.moved)) { const d = whereIs(p.la, p.lo); p.a = d ? d.amp : ''; p.v = d ? d.pro : ''; }
     p.nl = p.n.toLowerCase();
+    // หมวดเดิม (5 หมวด) → หมวดหลัก 4 ปุ่ม: sleep หรือ free = ที่นอน · p.fr = มาจากลิสต์ฟรี (ปุ่มย่อย จอดฟรี/ปั๊ม)
+    p.raw = p.c; p.fr = p.c.includes('free');
+    p.c = CATS.filter(c => p.raw.includes(c) || (c === 'sleep' && p.fr));
+    if (p.tg == null) p.tg = jdSubTags(p.n + ' ' + p.no); // จุดจากตาราง/จุดส่วนตัว: จัดปุ่มย่อยจากชื่อ + โน้ต
+    p.sk = {}; for (const c of p.c) p.sk[c] = subKeys(p, c);
     return p;
   });
   byK = new Map(PTS.map(p => [p.k, p])); byPid = new Map(PTS.map(p => [p.pid, p]));
@@ -1129,7 +1176,7 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 function renderAbout() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   $('#about').innerHTML = head('เกี่ยวกับจอดดี') +
-    `<p>จอดดีช่วยหาจุดจอดนอน จุดจอดฟรี ที่เที่ยว ที่กิน และปั๊ม PT สำหรับคนเดินทางด้วยรถบ้านและคาร์แคมป์ทั่วไทย ใช้ฟรี ไม่ต้องสมัครสมาชิก</p>` +
+    `<p>จอดดีช่วยหาที่นอน (อุทยาน ลานแคมป์ จุดจอดฟรี ปั๊มที่นอนได้) ที่เที่ยว ที่กิน และปั๊มเติมพลัง สำหรับคนเดินทางด้วยรถบ้านและคาร์แคมป์ทั่วไทย ใช้ฟรี ไม่ต้องสมัครสมาชิก</p>` +
     `<p>ข้อมูลตั้งต้นจาก${esc(SRC || 'เพจ Mitthai 1997')}${SRC2 ? ' · ปั๊มแก๊ส PT LPG จาก' + esc(SRC2) : ''} · ตอนนี้มี ${TOTAL.toLocaleString('th-TH')} จุด · จุดใหม่และข้อมูลรถบ้านเติมโดยผู้ใช้ ขึ้นแอปหลังเจ้าของแอปตรวจ</p>` +
     `<div class="acts"><button type="button" class="b" data-addpt>${ic('pinadd')}<span>เพิ่มจุดใหม่</span></button>` +
     `<button type="button" class="b" data-open="key">${ic('key')}<span>${OV.key ? 'รหัสของฉัน' : 'ใส่รหัส'}</span></button></div>` +
@@ -1194,8 +1241,8 @@ addEventListener('online', () => { toast('กลับมามีเน็ต�
 syncNight(); setView('map'); placeMe(); renderAbout();
 fetch('data/points.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(J => {
   SRC = J.src; SRC2 = J.src2 || '';
-  // fl (ป้าย): g = มีแก๊ส LPG · L = จุดจากแผนที่ปั๊ม PT LPG (ไม่มีรหัส Google → เปิดด้วยพิกัด) · m = PT Max Camp
-  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), m: !!fl && fl.includes('m') }));
+  // fl (ป้าย): g = มีแก๊ส LPG · L = จุดจากแผนที่ปั๊ม PT LPG (ไม่มีรหัส Google → เปิดด้วยพิกัด) · m = PT Max Camp · ที่เหลือ = ป้ายปุ่มย่อย (app/sub.js)
+  BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), m: !!fl && fl.includes('m'), tg: (fl || '').replace(/[gLm]/g, '') }));
   rebuild(); // + ข้อมูลจากตารางที่เก็บไว้ในเครื่อง (ใช้ได้แม้ไม่มีเน็ต)
   startGps(false); // ขอ GPS ตั้งแต่เปิดแอป (เบราว์เซอร์ถามครั้งแรกครั้งเดียว)
   syncPub(); refreshKey(); // มีเน็ต → ถามตารางว่ามีอะไรใหม่ / รหัสยังใช้ได้ไหม
