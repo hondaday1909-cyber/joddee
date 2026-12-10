@@ -100,7 +100,7 @@ function fmtHM(r) {
 // BASE = จุดตั้งต้นจาก points.json · PTS = BASE + ข้อมูลจากตาราง (อนุมัติแล้ว) + จุดส่วนตัว (rebuild)
 // p.by: ไม่มี = จากเพจ · 'user' = ผู้ใช้ส่งเข้ามา (อนุมัติแล้ว) · 'priv' = จุดส่วนตัว (เห็นเฉพาะคนมีรหัส)
 let BASE = [], PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {};
-const st = { on: new Set(CATS), q: '', sel: null, view: 'map', sub: 'all', subCat: null, place: null }; // place = อำเภอ/จังหวัดที่ค้นแล้วกดเลือก {name, b} — จำไว้ตอนเปลี่ยนหมวด
+const st = { on: new Set(CATS), q: '', sel: null, view: 'map', sub: 'all', tr: false, subCat: null, place: null }; // place = อำเภอ/จังหวัดที่ค้นแล้วกดเลือก {name, b} — จำไว้ตอนเปลี่ยนหมวด
 const BKK = 'กรุงเทพมหานคร';
 const admTxt = (a, v) => !v ? '' : v === BKK ? `เขต${a} กรุงเทพฯ` : `อ.${a} จ.${v}`;
 const bareQ = s => s.replace(/^(จังหวัด|อำเภอ|จ\.|อ\.|เขต)\s*/, '');
@@ -116,7 +116,7 @@ const SUBS = {
   sleep: [['all', 'ทั้งหมด', 'sleep'], ['park', 'อุทยาน', 'tree'], ['camp', 'แคมป์·ที่พัก', 'sleep'], ['free', 'จอดฟรี', 'free'], ['pump', 'ปั๊ม', 'pt']],
   // จุดที่แยกไม่ได้ โผล่เฉพาะ "ทั้งหมด" (ไม่มีปุ่ม "อื่น ๆ")
   tour: [['all', 'ทั้งหมด', 'tour'], ['nature', 'ธรรมชาติ', 'tour'], ['temple', 'วัด·ประวัติศาสตร์', 'temple'], ['market', 'ตลาด·ชุมชน', 'shop'], ['farm', 'ฟาร์ม·สวน', 'sprout']],
-  // ร้านอาหาร = รับที่เหลือ · น่าลอง = ร้านที่ทีมคัด (ป้าย y จาก data/food_add.json) อยู่ซ้อนกับปุ่มประเภทของมัน (เจ้าของสั่ง 9 ธ.ค. แชท 21 · ไม่บอกที่มา)
+  // ร้านอาหาร = รับที่เหลือ · น่าลอง = ร้านที่ทีมคัด (ป้าย y จาก data/food_add.json) ไม่บอกที่มา (เจ้าของสั่ง 9 ธ.ค. แชท 21) · แสดง/กรอง 2 ชั้น ดู eatSubHtml + subOk (แชท 31)
   eat: [['all', 'ทั้งหมด', 'eat'], ['try', 'น่าลอง', 'like'], ['food', 'ร้านอาหาร', 'food'], ['noodle', 'ก๋วยเตี๋ยว', 'noodle'], ['cafe', 'คาเฟ่', 'cup'], ['supply', 'ตุนเสบียง', 'cart']],
   // Max Camp ที่มีแก๊สด้วย อยู่ทั้งแก๊สและ Max Camp (เจ้าของสั่ง 9 ธ.ค. แชท 16) · ปั๊ม EV อยู่กลุ่มน้ำมัน (ไม่มีปั๊ม EV อย่างเดียว)
   pt: [['all', 'ทั้งหมด', 'pt'], ['oil', 'น้ำมัน', 'pt'], ['lpg', 'แก๊ส LPG', 'gas'], ['mc', 'Max Camp', 'sleep']],
@@ -138,7 +138,15 @@ const subName = (c, k) => (SUBS[c].find(x => x[0] === k) || [])[1] || '';
 // ชื่อหมวด + ปุ่มย่อย เช่น "ที่นอน (ปั๊ม) · แวะปั๊มเติมพลัง (Max Camp)" — ใช้บนการ์ด
 const catLine = p => p.c.map(c => CAT[c].l + (p.sk[c].length ? ' (' + p.sk[c].map(k => subName(c, k)).join(', ') + ')' : '')).join(' · ');
 const oneCat = () => st.on.size === 1 ? [...st.on][0] : null;
-const subOk = p => { const c = oneCat(); return !c || st.sub === 'all' || p.sk[c].includes(st.sub); };
+// ที่กิน 2 ชั้น (เจ้าของออกแบบ 10 ธ.ค. แชท 31): ปุ่มประเภทอย่างเดียว = ร้านปกติ · น่าลอง + ประเภท = ร้านน่าลองประเภทนั้น · น่าลองอย่างเดียว = น่าลองทุกประเภท · ทั้งหมด = ทุกร้าน
+const subOk = p => {
+  const c = oneCat(); if (!c) return true;
+  if (c === 'eat') {
+    const y = p.sk.eat.includes('try');
+    if (st.tr ? !y : (st.sub !== 'all' && y)) return false;
+  }
+  return st.sub === 'all' || p.sk[c].includes(st.sub);
+};
 // พื้นที่ที่เลือกจากช่องค้นหา (อำเภอ/จังหวัด) = กรองหมุด ตัวเลขปุ่ม และรายการใกล้ฉัน ให้เหลือเฉพาะในพื้นที่ (เจ้าของขอ 9 ธ.ค. แชท 18)
 const inArea = p => !st.place || (p.v === st.place.pro && (!st.place.amp || p.a === st.place.amp));
 const visibleAll = () => PTS.filter(p => p.c.some(c => st.on.has(c)) && subOk(p) && (!st.q || match(p))); // ไม่สนพื้นที่ (ใช้หาจุดใกล้สุดนอกพื้นที่)
@@ -535,15 +543,31 @@ function renderChips() {
   }).join('');
   // ปุ่มย่อย: โชว์เมื่อเปิดหมวดหลักหมวดเดียว · เปลี่ยนหมวด = กลับไป "ทั้งหมด"
   const sub = $('#sub'), c = oneCat(), show = !!c;
-  if (c !== st.subCat) { st.sub = 'all'; st.subCat = c; }
+  if (c !== st.subCat) { st.sub = 'all'; st.tr = false; st.subCat = c; }
   if (sub.hidden === show) { sub.hidden = !show; map.invalidateSize(); } // แถวปุ่มย่อยโผล่/หาย → แผนที่สูงเปลี่ยน
   if (!show) return;
   const ps = PTS.filter(p => p.c.includes(c) && inArea(p)), cnt = { all: ps.length };
   for (const p of ps) for (const k of p.sk[c]) cnt[k] = (cnt[k] || 0) + 1;
   sub.className = 'sub c-' + c;
   sub.setAttribute('aria-label', 'เลือกประเภทใน' + CAT[c].l);
+  if (c === 'eat') { sub.className += ' sub-eat'; sub.innerHTML = eatSubHtml(ps); return; }
   // ชื่อที่มี · ตัดบรรทัดหลัง · ได้ (ปุ่มแคบบนมือถือ)
-  sub.innerHTML = SUBS[c].map(([k, t, i]) => `<button type="button" class="sb sb-${k}" data-sub="${k}" aria-pressed="${st.sub === k}">${ic(i)}<span>${t.replace('·', '·<wbr>')}</span><b>${(cnt[k] || 0).toLocaleString('th-TH')}</b></button>`).join('');
+  sub.innerHTML =SUBS[c].map(([k, t, i]) => `<button type="button" class="sb sb-${k}" data-sub="${k}" aria-pressed="${st.sub === k}">${ic(i)}<span>${t.replace('·', '·<wbr>')}</span><b>${(cnt[k] || 0).toLocaleString('th-TH')}</b></button>`).join('');
+}
+// ปุ่มย่อยที่กิน: ตัวเลขอยู่แถวเดียวกับไอคอน · ซ้าย (สีปกติ) = ร้านปกติ · ขวา (สีเขียว) = ร้านน่าลอง · ปุ่มทั้งหมด = ปกติ (รวม) น่าลอง
+function eatSubHtml(ps) {
+  const n = {}, add = (k, y) => { n[k] = n[k] || [0, 0]; n[k][y ? 1 : 0]++; };
+  for (const p of ps) { const y = p.sk.eat.includes('try'); add('all', y); for (const k of p.sk.eat) if (k !== 'try') add(k, y); }
+  const f = x => String(x); // ไม่ใส่ลูกน้ำ (ดูทั้งประเทศเลข 4 หลัก ปุ่มแคบบนมือถือ)
+  return SUBS.eat.map(([k, t, i]) => {
+    const [a, b] = n[k] || [0, 0];
+    const pressed = k === 'try' ? st.tr : k === 'all' ? (st.sub === 'all' && !st.tr) : st.sub === k;
+    const row = k === 'try' ? `${ic(i)}<b class="n1">${f(n.all ? n.all[1] : 0)}</b>`
+      : k === 'all' ? `<b class="n0">${f(a)}</b><b class="nt">(${f(a + b)})</b><b class="n1">${f(b)}</b>`
+      : `<b class="n0">${f(a)}</b>${ic(i)}<b class="n1">${f(b)}</b>`;
+    const lab = k === 'try' ? `${t} ${f(n.all ? n.all[1] : 0)} ร้าน` : k === 'all' ? `${t} ${f(a + b)} ร้าน · ร้านปกติ ${f(a)} · น่าลอง ${f(b)}` : `${t} · ร้านปกติ ${f(a)} · น่าลอง ${f(b)}`;
+    return `<button type="button" class="sb sb2 sb-${k}" data-sub="${k}" aria-pressed="${pressed}" aria-label="${lab}"><span class="nr">${row}</span><span>${t}</span></button>`;
+  }).join('');
 }
 $('#chips').addEventListener('click', e => {
   const b = e.target.closest('.chip'); if (!b) return;
@@ -555,7 +579,9 @@ $('#chips').addEventListener('click', e => {
 });
 $('#sub').addEventListener('click', e => {
   const b = e.target.closest('[data-sub]'); if (!b) return;
-  st.sub = b.dataset.sub;
+  const k = b.dataset.sub;
+  if (oneCat() === 'eat' && k === 'try') st.tr = !st.tr; // น่าลอง = เปิด/ปิด ใช้คู่กับปุ่มประเภท
+  else { st.sub = k; if (k === 'all') st.tr = false; }    // ทั้งหมด = ล้างน่าลองด้วย
   renderChips(); renderNear(); draw();
   if (q.value.trim()) doSearch();
   placeHintNow();
@@ -610,7 +636,7 @@ function placeEmptyHint(b, placeName) {
   let best = null, bd = 1e9;
   for (const p of ps) { const d = km(c.lat, c.lng, p.la, p.lo); if (d < bd) { bd = d; best = p; } }
   const oc = oneCat();
-  const what = oc ? CAT[oc].l + (st.sub !== 'all' ? ' · ' + subName(oc, st.sub) : '') : 'หมวดที่เปิดอยู่';
+  const what = oc ? CAT[oc].l + (oc === 'eat' && st.tr ? ' · น่าลอง' : '') + (st.sub !== 'all' ? ' · ' + subName(oc, st.sub) + (oc === 'eat' && !st.tr ? ' (ร้านปกติ)' : '') : '') : 'หมวดที่เปิดอยู่';
   toast(`${placeName} ยังไม่มีจุด${what} · ใกล้สุดห่างราว ${fmtKm(bd)} กม.`, 'ไปดู', () => select(best.k, true));
 }
 
