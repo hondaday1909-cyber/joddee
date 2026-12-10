@@ -7,7 +7,8 @@
 --line:light-dark(#c9c5b6,#2a4135);--sun:light-dark(#c4560f,#ff8a3d);--sunInk:light-dark(#ffffff,#1a0d03);--go:light-dark(#137343,#5fd396);--goInk:light-dark(#ffffff,#05200f);
 --sea:light-dark(#d4dadc,#0e0e0e);--ring:light-dark(rgb(196 86 15/.7),rgb(255 138 61/.6));--link:light-dark(#a6470f,#ffad73);--err:light-dark(#b3261e,#ff9b8f);
 --gold1:light-dark(#9a5b12,#ffe2a1);--gold2:light-dark(#c4560f,#e0993a);
---c-priv:light-dark(#8a5a0c,#e2b65a);--c-sleep:light-dark(#137343,#5fd396);--c-free:light-dark(#0f6f8e,#5cc8ec);--c-tour:light-dark(#c4560f,#ff9a52);--c-eat:light-dark(#b1302a,#ff7d72);--c-pt:light-dark(#3949a8,#a3b0ff)}
+--c-priv:light-dark(#8a5a0c,#e2b65a);--c-sleep:light-dark(#137343,#5fd396);--c-free:light-dark(#0f6f8e,#5cc8ec);--c-tour:light-dark(#c4560f,#ff9a52);--c-eat:light-dark(#b1302a,#ff7d72);--c-pt:light-dark(#3949a8,#a3b0ff);
+--c-try:light-dark(#8a3fc0,#d38bff)} /* ร้านน่าลอง = ม่วง (แชท 32 · เดิมเขียวเหมือนที่นอน ดูภาพรวมแล้วสับสน) */
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -62,16 +63,16 @@ button{cursor:pointer}
 /* ที่กิน 2 ชั้น (แชท 31): แถวบน = ตัวเลขปกติ · ไอคอน · ตัวเลขน่าลอง (เขียว) · แถวล่าง = ชื่อปุ่ม · ใต้แถวปุ่ม = บรรทัด "แผนที่แสดง: …" */
 .subnote{margin:0;padding:0 10px 7px;margin-top:-2px;background:var(--bg);color:var(--ink);font:600 14px/1.3 "IBM Plex Sans Thai",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .subnote[hidden]{display:none}
-.subnote em{font-style:normal;color:var(--c-sleep)}
-.pin.try,.lgpin.try{--c:var(--c-sleep)} /* หมุดร้านน่าลอง = เขียว เสมอ (แชท 31) */
+.subnote em{font-style:normal;color:var(--c-try)}
+.pin.try,.lgpin.try{--c:var(--c-try)} /* หมุดร้านน่าลอง = ม่วง เสมอ (แชท 31 เขียว → แชท 32 ม่วง) */
 .sb2{flex-direction:column;flex-wrap:nowrap;gap:3px}
 .sb2 .nr{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
 .sb2 .nr b{flex:none;font:700 14px/1 "Chakra Petch",sans-serif}
-.sb2 .n0{color:var(--ink)}.sb2 .n1{color:var(--c-sleep)}
-.sb-try,.sb-try .i{color:var(--c-sleep)}
-.sb-try[aria-pressed=true]{background:var(--c-sleep);border-color:var(--c-sleep)}
+.sb2 .n0{color:var(--ink)}.sb2 .n1{color:var(--c-try)}
+.sb-try,.sb-try .i{color:var(--c-try)}
+.sb-try[aria-pressed=true]{background:var(--c-try);border-color:var(--c-try)}
 .sb2[aria-pressed=true] .n0{color:var(--bg)}
-.sb2[aria-pressed=true] .n1{color:var(--c-sleep);background:var(--bg);border-radius:6px;padding:1px 3px}
+.sb2[aria-pressed=true] .n1{color:var(--c-try);background:var(--bg);border-radius:6px;padding:1px 3px}
 .sb-try[aria-pressed=true] .n1{color:var(--bg);background:none;padding:0}
 @media(max-width:480px){.sub-eat{gap:3px;padding:0 4px 8px}.sb2{padding:4px 1px;gap:2px}.sb2 .nr{gap:1px}.sb2 .nr b{font-size:12.5px;letter-spacing:-.02em}.sb2 .nr .i{width:15px;height:15px}}
 .adm.mc .i{color:var(--c-sleep)} /* เต็นท์ = Max Camp นอนได้ */
@@ -106,7 +107,8 @@ path.route{stroke:var(--sun);stroke-width:5;stroke-linecap:round;stroke-linejoin
 .leaflet-tooltip.jdtip{width:max-content;max-width:min(320px,80vw);white-space:normal;padding:8px 12px;border-radius:10px;background:var(--panel);color:var(--ink);border:2px solid var(--c,var(--line));box-shadow:0 6px 18px rgba(0,0,0,.35);font:600 15px/1.35 "IBM Plex Sans Thai",sans-serif}
 .leaflet-tooltip.jdtip::before{display:none}
 .jdtip small{display:block;font-weight:500;font-size:13px;opacity:.8}
-.mapctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:8px;z-index:2}
+.mapctl{position:absolute;right:10px;top:10px;bottom:72px;display:flex;flex-flow:column wrap-reverse;align-content:flex-start;gap:8px;z-index:2;pointer-events:none}
+.mapctl button{pointer-events:auto} /* แผนที่เตี้ย (จอคอมเตี้ย/ซูมเบราว์เซอร์) → ปุ่มขึ้นแถวที่ 2 ทางซ้าย ไม่ล้นลงไปใต้แถบล่าง และไม่ทับป้ายพิกัดล่างขวา (เจ้าของแจ้ง แชท 32: ป้ายบังปุ่มเต็มจอ) */
 .mapctl button{width:56px;height:56px;border:2px solid var(--line);border-radius:14px;background:var(--panel);display:grid;place-items:center}
 .mapctl button:hover{border-color:var(--ink)}
 .mapctl .lgb{font:700 26px "Chakra Petch",sans-serif;color:var(--ink)}

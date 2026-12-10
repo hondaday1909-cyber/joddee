@@ -559,7 +559,7 @@ function renderChips() {
   // ชื่อที่มี · ตัดบรรทัดหลัง · ได้ (ปุ่มแคบบนมือถือ)
   sub.innerHTML = SUBS[c].map(([k, t, i]) => `<button type="button" class="sb sb-${k}" data-sub="${k}" aria-pressed="${st.sub === k}">${ic(i)}<span>${t.replace('·', '·<wbr>')}</span><b>${(cnt[k] || 0).toLocaleString('th-TH')}</b></button>`).join('');
 }
-// ปุ่มย่อยที่กิน: ตัวเลขอยู่แถวเดียวกับไอคอน · ซ้าย (สีปกติ) = ร้านปกติ · ขวา (สีเขียว) = ร้านน่าลอง · ปุ่มทั้งหมด = ปกติ (รวม) น่าลอง
+// ปุ่มย่อยที่กิน: ตัวเลขอยู่แถวเดียวกับไอคอน · ซ้าย (สีปกติ) = ร้านปกติ · ขวา (สีม่วง) = ร้านน่าลอง · ปุ่มทั้งหมด = ปกติ (รวม) น่าลอง
 function eatSubHtml(ps, note) {
   const n = {}, add = (k, y) => { n[k] = n[k] || [0, 0]; n[k][y ? 1 : 0]++; };
   for (const p of ps) { const y = p.sk.eat.includes('try'); add('all', y); for (const k of p.sk.eat) if (k !== 'try') add(k, y); }
@@ -1339,7 +1339,7 @@ $('#about').addEventListener('click', async e => {
     CATS.map(c => li(`<span class="lgpin c-${c}">${ic(c)}</span>`, CAT[c].l)).join('') +
     li('<span class="lgcl">12</span>', 'หลายจุดอยู่ใกล้กัน กดเพื่อซูมเข้า') +
     li('<span class="lgpin c-sleep">' + ic('sleep') + '<span class="dotnote"></span></span>', 'สี่เหลี่ยมเหลือง = มีโน้ต เปิดการ์ดเพื่ออ่าน') +
-    li('<span class="lgpin c-eat try">' + ic('eat') + '</span>', 'ที่กินสีเขียว = ร้านน่าลอง') +
+    li('<span class="lgpin c-eat try">' + ic('eat') + '</span>', 'ที่กินสีม่วง = ร้านน่าลอง') +
     li('<span class="lgpin c-priv">' + ic('priv') + '</span>', 'กุญแจทอง = จุดส่วนตัว เห็นเฉพาะคนที่มีรหัส') +
     li('<span class="lgpin c-sleep star">' + ic('sleep') + '</span>', 'จุดส้มมุมบน = อยู่ในทริปของฉัน') +
     li('<span class="lgme"></span>', 'ตำแหน่งของฉัน (กระพริบ = ใช้ GPS อยู่)') +
