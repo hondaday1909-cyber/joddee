@@ -59,7 +59,10 @@ button{cursor:pointer}
 .sb[aria-pressed=true]{background:var(--c);border-color:var(--c);color:var(--bg)}
 .sb[aria-pressed=true] .i,.sb[aria-pressed=true] b{color:var(--bg)}
 .sb-lpg .i{color:var(--c-eat)}.sb-mc .i{color:var(--c-sleep)}.sb-free .i{color:var(--c-free)}.sb-pump .i{color:var(--c-pt)}
-/* ที่กิน 2 ชั้น (แชท 31): แถวบน = ตัวเลขปกติ · ไอคอน · ตัวเลขน่าลอง (เขียว) · แถวล่าง = ชื่อปุ่ม · ปุ่มทั้งหมด = ปกติ (รวม) น่าลอง */
+/* ที่กิน 2 ชั้น (แชท 31): แถวบน = ตัวเลขปกติ · ไอคอน · ตัวเลขน่าลอง (เขียว) · แถวล่าง = ชื่อปุ่ม · ใต้แถวปุ่ม = บรรทัด "แผนที่แสดง: …" */
+.subnote{margin:0;padding:0 10px 7px;margin-top:-2px;background:var(--bg);color:var(--ink);font:600 14px/1.3 "IBM Plex Sans Thai",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subnote[hidden]{display:none}
+.subnote em{font-style:normal;color:var(--c-sleep)}
 .pin.try,.lgpin.try{--c:var(--c-sleep)} /* หมุดร้านน่าลอง = เขียว เสมอ (แชท 31) */
 .sb2{flex-direction:column;flex-wrap:nowrap;gap:3px}
 .sb2 .nr{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}

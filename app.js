@@ -545,20 +545,27 @@ function renderChips() {
   const sub = $('#sub'), c = oneCat(), show = !!c;
   if (c !== st.subCat) { st.sub = 'all'; st.tr = false; st.subCat = c; }
   if (sub.hidden === show) { sub.hidden = !show; map.invalidateSize(); } // แถวปุ่มย่อยโผล่/หาย → แผนที่สูงเปลี่ยน
+  const note = $('#subnote'), showNote = c === 'eat'; // บรรทัด "แผนที่แสดง: …" ใต้ปุ่มย่อยที่กิน (เจ้าของขอ แชท 31)
+  if (note.hidden === showNote) { note.hidden = !showNote; map.invalidateSize(); }
   if (!show) return;
   const ps = PTS.filter(p => p.c.includes(c) && inArea(p)), cnt = { all: ps.length };
   for (const p of ps) for (const k of p.sk[c]) cnt[k] = (cnt[k] || 0) + 1;
   sub.className = 'sub c-' + c;
   sub.setAttribute('aria-label', 'เลือกประเภทใน' + CAT[c].l);
-  if (c === 'eat') { sub.className += ' sub-eat'; sub.innerHTML = eatSubHtml(ps); return; }
+  if (c === 'eat') { sub.className += ' sub-eat'; sub.innerHTML = eatSubHtml(ps, note); return; }
   // ชื่อที่มี · ตัดบรรทัดหลัง · ได้ (ปุ่มแคบบนมือถือ)
-  sub.innerHTML =SUBS[c].map(([k, t, i]) => `<button type="button" class="sb sb-${k}" data-sub="${k}" aria-pressed="${st.sub === k}">${ic(i)}<span>${t.replace('·', '·<wbr>')}</span><b>${(cnt[k] || 0).toLocaleString('th-TH')}</b></button>`).join('');
+  sub.innerHTML = SUBS[c].map(([k, t, i]) => `<button type="button" class="sb sb-${k}" data-sub="${k}" aria-pressed="${st.sub === k}">${ic(i)}<span>${t.replace('·', '·<wbr>')}</span><b>${(cnt[k] || 0).toLocaleString('th-TH')}</b></button>`).join('');
 }
 // ปุ่มย่อยที่กิน: ตัวเลขอยู่แถวเดียวกับไอคอน · ซ้าย (สีปกติ) = ร้านปกติ · ขวา (สีเขียว) = ร้านน่าลอง · ปุ่มทั้งหมด = ปกติ (รวม) น่าลอง
-function eatSubHtml(ps) {
+function eatSubHtml(ps, note) {
   const n = {}, add = (k, y) => { n[k] = n[k] || [0, 0]; n[k][y ? 1 : 0]++; };
   for (const p of ps) { const y = p.sk.eat.includes('try'); add('all', y); for (const k of p.sk.eat) if (k !== 'try') add(k, y); }
   const f = x => String(x); // ไม่ใส่ลูกน้ำ (ดูทั้งประเทศเลข 4 หลัก ปุ่มแคบบนมือถือ)
+  // บรรทัดบอกว่าหมุดบนแผนที่ตอนนี้คืออะไร (เปลี่ยนทุกครั้งที่กด)
+  const [a0, b0] = n[st.sub] || [0, 0], nm = subName('eat', st.sub), all = n.all || [0, 0];
+  note.innerHTML = 'แผนที่แสดง: ' + (st.sub === 'all'
+    ? (st.tr ? `<em>ร้านน่าลอง</em> ทุกประเภท · ${f(all[1])} ร้าน` : `ที่กินทั้งหมด ทั้งร้านปกติและ<em>น่าลอง</em> · ${f(all[0] + all[1])} ร้าน`)
+    : (st.tr ? `${nm} · เฉพาะ<em>ร้านน่าลอง</em> · ${f(b0)} ร้าน` : `${nm} · เฉพาะร้านปกติ · ${f(a0)} ร้าน`));
   return SUBS.eat.map(([k, t, i]) => {
     const [a, b] = n[k] || [0, 0];
     const pressed = k === 'try' ? st.tr : k === 'all' ? (st.sub === 'all' && !st.tr) : st.sub === k;
