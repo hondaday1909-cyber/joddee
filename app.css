@@ -84,7 +84,10 @@ main{flex:1;position:relative;overflow:hidden}
 .leaflet-container{font:inherit;background:var(--sea)}
 .leaflet-control-attribution{font-size:11px;line-height:1.4;background:color-mix(in srgb,var(--panel) 80%,transparent)!important;color:var(--mute)}
 .leaflet-control-attribution a{color:var(--mute)}
-:root[data-theme=dark] .leaflet-tile-pane{filter:brightness(.92)}
+/* โหมดมืด = แผ่น Outdoors กลับสี (เจ้าของเลือก ③ แชท 33): ถนนส้ม ป่าเขียวเข้ม · เดิม Alidade Smooth Dark + brightness(.92) เทาเกิน */
+:root[data-theme=dark] .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9)}
+/* นอกประเทศไทยจางลง (แชท 33) · เส้นขอบประเทศบาง ๆ */
+.thmask{fill:var(--bg);fill-opacity:.58;stroke:var(--ink);stroke-opacity:.45;stroke-width:1.5}
 .pin,.cl{position:absolute;left:0;top:0;padding:0;cursor:pointer}
 .pin{width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;border:3px solid var(--c);background:var(--panel);color:var(--c);display:grid;place-items:center;box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
 .pin .i{width:22px;height:22px}

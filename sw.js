@@ -7,8 +7,8 @@
 //   ② ข้อยกเว้นเป็นของอุปกรณ์มือถือเท่านั้น → บนคอมฯ ไม่เก็บแผ่นแผนที่เลย (ใช้แคชปกติของเบราว์เซอร์)
 // - ฟอนต์: เก็บครั้งแรกที่โหลด
 // แก้ไฟล์แอปแล้วต้องเปลี่ยนเลข VERSION ทุกครั้ง ไม่งั้นเครื่องผู้ใช้จะได้ของเก่า
-const VERSION = 'jd-2026-12-10m';
-const APP = 'jd-app-' + VERSION, TILES = 'jd-tiles-v2', FONTS = 'jd-fonts-v1';
+const VERSION = 'jd-2026-12-10n';
+const APP = 'jd-app-' + VERSION, TILES = 'jd-tiles-v3', FONTS = 'jd-fonts-v1';
 const MAX_BYTES = 90e6, TRIM_TO = 80e6; // เกิน 90 MB → ลบแผ่นเก่าสุดจนเหลือ 80 MB
 // มือถือ/แท็บเล็ตหรือไม่ (iPad ที่แจ้งตัวเป็น Mac จะนับเป็นคอมฯ = ไม่เก็บ ฝั่งปลอดภัยตามกติกา)
 const MOBILE = (self.navigator.userAgentData && self.navigator.userAgentData.mobile) || /Android|iPhone|iPad|iPod|Mobile/i.test(self.navigator.userAgent);
@@ -17,7 +17,7 @@ const NET_WAIT = 8000; // มือถือ: รอเน็ตนานสุ�
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans+Thai:wght@500;600&display=swap';
 const FILES = [
   './', 'index.html', 'app.css', 'sub.js', 'app.js', 'lib/leaflet.js', 'lib/leaflet.css',
-  'data/points.json', 'data/geo.json', 'manifest.webmanifest',
+  'data/points.json', 'data/geo.json', 'data/th.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 
@@ -26,7 +26,8 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   // คอมฯ: ลบแผ่นแผนที่ที่เคยเก็บไว้ (รุ่นก่อนเก็บทุกเครื่อง)
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('jd-app-') && k !== APP) || k === 'jd-tiles-v1' || (!MOBILE && k === TILES)).map(k => caches.delete(k))))
+  // jd-tiles-v2 = แผ่นแบบ Alidade Smooth เดิม → เปลี่ยนเป็น Outdoors (แชท 33) ใช้ไม่ได้แล้ว ลบคืนที่ให้เครื่อง
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.startsWith('jd-app-') && k !== APP) || k === 'jd-tiles-v1' || k === 'jd-tiles-v2' || (!MOBILE && k === TILES)).map(k => caches.delete(k))))
     .then(() => self.clients.claim())
     .then(() => cacheFonts().catch(() => null))); // ไม่มีเน็ตตอนนี้ก็ไม่เป็นไร ลองใหม่รอบหน้า
 });

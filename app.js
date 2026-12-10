@@ -178,19 +178,44 @@ const inTrip = k => { const p = byK.get(k); return !!p && trip.days.some(d => d.
 // ---------- แผนที่ ----------
 // พื้นแผนที่ Stadia Maps (เจ้าของเลือก 8 ธ.ค. 2569 หลัง CARTO เปลี่ยนเป็นต้องมีรหัส)
 // ในเครื่อง (localhost) ใช้ได้เลย · บนเว็บจริงต้องลงทะเบียนชื่อเว็บไว้ในบัญชี Stadia — ไม่ต้องใส่รหัสในโค้ด
+// แบบ Outdoors ทั้ง 2 โหมด (เจ้าของเลือก ③+④ 10 ธ.ค. 2569 แชท 33 · เดิม Alidade Smooth เทาเกินในโหมดมืด)
+// โหมดมืด = แผ่นเดียวกัน กลับสีด้วย filter ใน app.css → สลับโหมดไม่ต้องโหลดแผ่นใหม่ ใช้แผ่นที่เก็บไว้ชุดเดียว
 const TILE = {
-  light: 'https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png',
-  dark: 'https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png',
+  light: 'https://tiles.stadiamaps.com/tiles/outdoors/{z}/{x}/{y}{r}.png',
+  dark: 'https://tiles.stadiamaps.com/tiles/outdoors/{z}/{x}/{y}{r}.png',
 };
+// มือถือ/แท็บเล็ต (ไม่มีเมาส์): เปิดแอปทุกครั้ง = เห็นทั้งประเทศไทยพอดีจอ · คอมฯ = ซูมที่ตำแหน่งของฉันเหมือนเดิม (เจ้าของสั่ง แชท 33)
+const START_TH = !matchMedia('(hover: hover) and (pointer: fine)').matches;
+const TH_BOX = L.latLngBounds([5.6, 97.3], [20.5, 105.65]);
 const map = L.map('map', {
   zoomControl: false, minZoom: 5, maxZoom: 19, worldCopyJump: false,
   maxBounds: [[2, 92], [24, 110]], maxBoundsViscosity: 0.8, tapTolerance: 12,
-}).setView([me.la, me.lo], me.src === 'sample' ? 9 : 11);
+});
+// ซูมแบบทศนิยมครั้งเดียว ให้ประเทศไทยเต็มจอที่สุด (ซูมปกติขยับทีละ 1 → ได้แค่เล็กไป/ล้นจอ) แล้วกลับเป็นทีละ 1
+function fitTH() {
+  map.invalidateSize();
+  map.options.zoomSnap = 0; map.fitBounds(TH_BOX, { padding: [6, 6], animate: false }); map.options.zoomSnap = 1;
+}
+if (START_TH) fitTH(); else map.setView([me.la, me.lo], me.src === 'sample' ? 9 : 11);
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
-const tiles = L.tileLayer(TILE.dark, {
+// ชั้นแผ่นแผนที่: ปัดเลขซูมเป็นจำนวนเต็มเสมอ — แผนที่มือถือเปิดที่ซูมทศนิยม (ทั้งประเทศพอดีจอ) และ redraw() ของ Leaflet 1.9.4
+// ใช้ซูมทศนิยมตรง ๆ → ขอแผ่นที่ไม่มีจริง (เช่น /outdoors/5.93/47/28) = พื้นว่าง (เจอตอนทดสอบ แชท 33)
+const JdTiles = L.TileLayer.extend({ _clampZoom(z) { return L.TileLayer.prototype._clampZoom.call(this, Math.round(z)); } });
+const tiles = new JdTiles(TILE.dark, {
   maxZoom: 19, crossOrigin: true, // crossOrigin: ให้ตัวเก็บไฟล์ (service worker) เก็บแผ่นแผนที่ไว้ใช้ตอนไม่มีเน็ตได้
   attribution: '© <a href="https://stadiamaps.com/" target="_blank" rel="noopener">Stadia Maps</a> · © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
 }).addTo(map);
+// นอกประเทศไทยจางลง ให้ไทยไม่กลืนกับประเทศรอบข้าง (เจ้าของขอ แชท 33)
+// data/th.json = เส้นขอบประเทศ (ทำจาก geo.json ด้วย tools/build-th-outline.js) · กรอบใหญ่ลบรูไทย = ทาสีเฉพาะนอกประเทศ
+// ซูมใกล้ (≥ 10) ซ่อน: เส้นขอบละเอียดแค่ ~100 ม. ซูมใกล้แล้วจะเห็นแถบจางเหลื่อมชายหาด
+map.createPane('jdmask').style.zIndex = 350;
+map.getPane('jdmask').style.pointerEvents = 'none';
+fetch('data/th.json').then(r => r.json()).then(T => {
+  const rings = T.R.map(r => { const o = []; let la = 0, lo = 0; for (let i = 0; i < r.length; i += 2) { la += r[i]; lo += r[i + 1]; o.push([la / T.q, lo / T.q]); } return o; });
+  const mask = L.polygon([[[-20, 60], [-20, 150], [45, 150], [45, 60]], ...rings], { pane: 'jdmask', className: 'thmask', interactive: false, smoothFactor: 1.5 });
+  const sync = () => { if (map.getZoom() < 10) mask.addTo(map); else mask.remove(); };
+  map.on('zoomend', sync); sync();
+}).catch(() => { /* ไม่มีไฟล์ = แผนที่ปกติ ไม่จาง */ });
 map.createPane('jdring').style.zIndex = 450;
 map.createPane('jdpins').style.zIndex = 620;
 map.createPane('jdme').style.zIndex = 650;
@@ -472,7 +497,8 @@ function startGps(fromButton) {
     saveMe(); meChanged(firstFix);
     if (firstFix) {
       firstFix = false;
-      if (fromButton || !userMoved) flyTo(la, lo, Math.max(map.getZoom(), 12));
+      // มือถือตอนเปิดแอป: คงภาพทั้งประเทศไว้ จุดส้มขยับไปตำแหน่งจริงเอง (ไม่บินไปซูม) · กดปุ่มนำทาง = บินไปเหมือนเดิม
+      if (fromButton || (!userMoved && !START_TH)) flyTo(la, lo, Math.max(map.getZoom(), 12));
       if (fromButton) toast('ใช้ตำแหน่งจริงแล้ว · จุดส้มขยับตามรถ');
     }
   }, err => {
@@ -1398,6 +1424,8 @@ fetch('data/points.json').then(r => { if (!r.ok) throw new Error(r.status); retu
   // fl (ป้าย): g = มีแก๊ส LPG · L = จุดจากแผนที่ปั๊ม PT LPG (ไม่มีรหัส Google → เปิดด้วยพิกัด) · m = PT Max Camp · ที่เหลือ = ป้ายปุ่มย่อย (app/sub.js)
   BASE = J.pts.map(([pid, n, la, lo, c, a, v, no, fl]) => ({ pid, n, la, lo, c: c.map(i => J.cats[i]), a: a || '', v: v || '', no: no || '', g: !!fl && fl.includes('g'), sL: !!fl && fl.includes('L'), sO: !!fl && fl.includes('o'), sT: !!fl && fl.includes('t'), m: !!fl && fl.includes('m'), y: !!fl && fl.includes('y'), tg: (fl || '').replace(/[gLmoty]/g, '') }));
   rebuild(); // + ข้อมูลจากตารางที่เก็บไว้ในเครื่อง (ใช้ได้แม้ไม่มีเน็ต)
+  // มือถือ: แถวปุ่มหมวดเพิ่งขึ้น → กรอบแผนที่เตี้ยลง → จัดทั้งประเทศพอดีจออีกรอบ (ถ้ายังไม่ได้เลื่อนแผนที่)
+  if (START_TH) requestAnimationFrame(() => { if (!userMoved) fitTH(); });
   startGps(false); // ขอ GPS ตั้งแต่เปิดแอป (เบราว์เซอร์ถามครั้งแรกครั้งเดียว)
   syncPub(); refreshKey(); // มีเน็ต → ถามตารางว่ามีอะไรใหม่ / รหัสยังใช้ได้ไหม
   // เส้นขอบอำเภอ (440 KB) โหลดทีหลัง ไม่ให้แอปเปิดช้า
