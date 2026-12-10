@@ -302,7 +302,7 @@ function render() {
     let m = markers.get(key);
     if (!m) {
       const html = one
-        ? `<span class="pin c-${pk(p)}">${ic(pk(p))}${p.no ? '<span class="dotnote"></span>' : ''}</span>`
+        ? `<span class="pin c-${pk(p)}${pk(p) === 'eat' && p.y ? ' try' : ''}">${ic(pk(p))}${p.no ? '<span class="dotnote"></span>' : ''}</span>`
         : `<span class="cl">${g.ps.length}</span>`;
       m = L.marker(ll, { pane: 'jdpins', icon: L.divIcon({ className: 'jdm', html, iconSize: null }), riseOnHover: true, keyboard: true });
       m.jd = { one, p, n: g.ps.length, ks: g.ps.map(q => q.k) };
@@ -562,8 +562,8 @@ function eatSubHtml(ps) {
   return SUBS.eat.map(([k, t, i]) => {
     const [a, b] = n[k] || [0, 0];
     const pressed = k === 'try' ? st.tr : k === 'all' ? (st.sub === 'all' && !st.tr) : st.sub === k;
+    // ปุ่มทั้งหมดก็ใช้ไอคอนตรงกลาง (เลขรวมมีบนปุ่มหมวดหลักแล้ว · เจ้าของขอ แชท 31)
     const row = k === 'try' ? `${ic(i)}<b class="n1">${f(n.all ? n.all[1] : 0)}</b>`
-      : k === 'all' ? `<b class="n0">${f(a)}</b><b class="nt">(${f(a + b)})</b><b class="n1">${f(b)}</b>`
       : `<b class="n0">${f(a)}</b>${ic(i)}<b class="n1">${f(b)}</b>`;
     const lab = k === 'try' ? `${t} ${f(n.all ? n.all[1] : 0)} ร้าน` : k === 'all' ? `${t} ${f(a + b)} ร้าน · ร้านปกติ ${f(a)} · น่าลอง ${f(b)}` : `${t} · ร้านปกติ ${f(a)} · น่าลอง ${f(b)}`;
     return `<button type="button" class="sb sb2 sb-${k}" data-sub="${k}" aria-pressed="${pressed}" aria-label="${lab}"><span class="nr">${row}</span><span>${t}</span></button>`;
@@ -580,7 +580,10 @@ $('#chips').addEventListener('click', e => {
 $('#sub').addEventListener('click', e => {
   const b = e.target.closest('[data-sub]'); if (!b) return;
   const k = b.dataset.sub;
-  if (oneCat() === 'eat' && k === 'try') st.tr = !st.tr; // น่าลอง = เปิด/ปิด ใช้คู่กับปุ่มประเภท
+  const eat = oneCat() === 'eat';
+  if (eat && k === 'try') st.tr = !st.tr; // น่าลอง = เปิด/ปิด ใช้คู่กับปุ่มประเภท
+  // กดประเภทที่เลือกอยู่ซ้ำ (เจ้าของขอ แชท 31 · เดิมกดแล้วไม่เกิดอะไร ดูเหมือนค้าง): น่าลอง+คาเฟ่ → คาเฟ่ปกติ · คาเฟ่ปกติ → ทั้งหมด
+  else if (eat && k !== 'all' && st.sub === k) { if (st.tr) st.tr = false; else st.sub = 'all'; }
   else { st.sub = k; if (k === 'all') st.tr = false; }    // ทั้งหมด = ล้างน่าลองด้วย
   renderChips(); renderNear(); draw();
   if (q.value.trim()) doSearch();
@@ -1285,6 +1288,7 @@ $('#about').addEventListener('click', async e => {
     CATS.map(c => li(`<span class="lgpin c-${c}">${ic(c)}</span>`, CAT[c].l)).join('') +
     li('<span class="lgcl">12</span>', 'หลายจุดอยู่ใกล้กัน กดเพื่อซูมเข้า') +
     li('<span class="lgpin c-sleep">' + ic('sleep') + '<span class="dotnote"></span></span>', 'สี่เหลี่ยมเหลือง = มีโน้ต เปิดการ์ดเพื่ออ่าน') +
+    li('<span class="lgpin c-eat try">' + ic('eat') + '</span>', 'ที่กินสีเขียว = ร้านน่าลอง') +
     li('<span class="lgpin c-priv">' + ic('priv') + '</span>', 'กุญแจทอง = จุดส่วนตัว เห็นเฉพาะคนที่มีรหัส') +
     li('<span class="lgpin c-sleep star">' + ic('sleep') + '</span>', 'จุดส้มมุมบน = อยู่ในทริปของฉัน') +
     li('<span class="lgme"></span>', 'ตำแหน่งของฉัน (กระพริบ = ใช้ GPS อยู่)') +

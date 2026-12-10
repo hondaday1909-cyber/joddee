@@ -60,13 +60,14 @@ button{cursor:pointer}
 .sb[aria-pressed=true] .i,.sb[aria-pressed=true] b{color:var(--bg)}
 .sb-lpg .i{color:var(--c-eat)}.sb-mc .i{color:var(--c-sleep)}.sb-free .i{color:var(--c-free)}.sb-pump .i{color:var(--c-pt)}
 /* ที่กิน 2 ชั้น (แชท 31): แถวบน = ตัวเลขปกติ · ไอคอน · ตัวเลขน่าลอง (เขียว) · แถวล่าง = ชื่อปุ่ม · ปุ่มทั้งหมด = ปกติ (รวม) น่าลอง */
+.pin.try,.lgpin.try{--c:var(--c-sleep)} /* หมุดร้านน่าลอง = เขียว เสมอ (แชท 31) */
 .sb2{flex-direction:column;flex-wrap:nowrap;gap:3px}
 .sb2 .nr{display:flex;align-items:center;justify-content:center;gap:3px;white-space:nowrap}
 .sb2 .nr b{flex:none;font:700 14px/1 "Chakra Petch",sans-serif}
-.sb2 .n0{color:var(--ink)}.sb2 .nt{color:var(--mute)}.sb2 .n1{color:var(--c-sleep)}
+.sb2 .n0{color:var(--ink)}.sb2 .n1{color:var(--c-sleep)}
 .sb-try,.sb-try .i{color:var(--c-sleep)}
 .sb-try[aria-pressed=true]{background:var(--c-sleep);border-color:var(--c-sleep)}
-.sb2[aria-pressed=true] .n0,.sb2[aria-pressed=true] .nt{color:var(--bg)}
+.sb2[aria-pressed=true] .n0{color:var(--bg)}
 .sb2[aria-pressed=true] .n1{color:var(--c-sleep);background:var(--bg);border-radius:6px;padding:1px 3px}
 .sb-try[aria-pressed=true] .n1{color:var(--bg);background:none;padding:0}
 @media(max-width:480px){.sub-eat{gap:3px;padding:0 4px 8px}.sb2{padding:4px 1px;gap:2px}.sb2 .nr{gap:1px}.sb2 .nr b{font-size:12.5px;letter-spacing:-.02em}.sb2 .nr .i{width:15px;height:15px}}
