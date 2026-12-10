@@ -270,3 +270,20 @@ pre{white-space:pre-wrap;font:15px/1.5 "IBM Plex Sans Thai",sans-serif;backgroun
 .tabs{grid-template-columns:repeat(4,180px);justify-content:center}
 .where{left:auto;right:10px}}
 @media(prefers-reduced-motion:no-preference){.card:not([hidden]){animation:up .2s ease-out}@keyframes up{from{transform:translateY(40px)}}}
+
+/* เต็มจอ (เจ้าของเลือกแบบ A แชท 32): ซ่อนแถบบน/ล่าง เหลือแผนที่ + ป้ายหมวดมุมซ้ายบน + ปุ่ม + − GPS ออก
+   กดป้ายหมวด = แถบหมวด/ประเภทโผล่ทับแผนที่ชั่วคราว (เลือกประเภทแล้วพับเก็บเอง) */
+.app{position:relative}
+.bars{flex:none}
+.fsdone{display:none}
+.fs .top,.fs .tabs,.fs .bars,.fs .sample,.fs .where,.fs #addpt,.fs .lgb{display:none}
+.fs .mapctl{top:calc(10px + env(safe-area-inset-top))}
+.fs #fs{order:-1;border-color:var(--ink)}
+.fspill{position:absolute;left:10px;top:calc(10px + env(safe-area-inset-top));z-index:2;display:flex;align-items:center;gap:6px;max-width:calc(100% - 96px);min-height:56px;padding:6px 12px 6px 10px;border:2px solid var(--c,var(--line));border-radius:14px;background:color-mix(in srgb,var(--panel) 94%,transparent);color:var(--ink);font:700 17px/1.2 "IBM Plex Sans Thai",sans-serif;box-shadow:0 4px 14px rgb(0 0 0/.3)}
+.fspill[hidden]{display:none}
+.fspill>.i{width:24px;height:24px;flex:none;color:var(--c,var(--ink))}
+.fspill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fspill b{flex:none;font:700 17px "Chakra Petch",sans-serif;color:var(--c,var(--ink))}
+.fspill .dn{width:20px;height:20px;flex:none;color:var(--mute)}
+.fs.fsopen .bars{display:block;position:absolute;left:0;right:0;top:0;z-index:8;padding-top:calc(8px + env(safe-area-inset-top));background:var(--bg);box-shadow:0 10px 28px rgb(0 0 0/.45);max-height:100%;overflow:auto}
+.fs.fsopen .fsdone{display:block;width:calc(100% - 16px);margin:0 8px 8px;min-height:48px;border:2px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--ink);font:600 16px/1.2 "IBM Plex Sans Thai",sans-serif}

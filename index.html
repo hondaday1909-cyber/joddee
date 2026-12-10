@@ -42,9 +42,12 @@
     </div>
     <button type="button" id="night" aria-label="โหมดกลางวัน"></button>
   </header>
-  <nav id="chips" class="chips" aria-label="เลือกหมวด"></nav>
-  <nav id="sub" class="sub" aria-label="เลือกประเภท" hidden></nav>
-  <p id="subnote" class="subnote" aria-live="polite" hidden></p>
+  <div class="bars" id="bars">
+    <nav id="chips" class="chips" aria-label="เลือกหมวด"></nav>
+    <nav id="sub" class="sub" aria-label="เลือกประเภท" hidden></nav>
+    <p id="subnote" class="subnote" aria-live="polite" hidden></p>
+    <button type="button" id="fsDone" class="fsdone">ซ่อนแถบนี้ กลับไปดูแผนที่เต็มจอ</button>
+  </div>
   <main>
     <div class="mapwrap">
       <div id="map" class="map" aria-label="แผนที่ ลากเพื่อเลื่อน ถ่างนิ้วหรือใช้ปุ่มบวกลบเพื่อซูม"></div>
@@ -54,7 +57,9 @@
         <button type="button" id="locate" aria-label="ไปที่ตำแหน่งของฉัน (GPS)"><svg class="i" viewBox="0 0 24 24"><path d="M4 11.5 20 4l-7.5 16-1.8-6.7z"/></svg></button>
         <button type="button" id="addpt" aria-label="เพิ่มจุดใหม่"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M12 7v6M9 10h6"/></svg></button>
         <button type="button" class="lgb" data-open="legend" aria-label="ความหมายสัญลักษณ์บนแผนที่">?</button>
+        <button type="button" id="fs" aria-label="เต็มจอ" aria-pressed="false"></button>
       </div>
+      <button type="button" id="fsPill" class="fspill" aria-expanded="false" hidden></button>
       <button type="button" id="sample" class="sample" hidden></button>
       <p class="where" aria-live="polite"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span id="where">กำลังโหลด…</span></p>
     </div>

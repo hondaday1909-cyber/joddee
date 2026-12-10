@@ -100,6 +100,7 @@ function fmtHM(r) {
 // BASE = จุดตั้งต้นจาก points.json · PTS = BASE + ข้อมูลจากตาราง (อนุมัติแล้ว) + จุดส่วนตัว (rebuild)
 // p.by: ไม่มี = จากเพจ · 'user' = ผู้ใช้ส่งเข้ามา (อนุมัติแล้ว) · 'priv' = จุดส่วนตัว (เห็นเฉพาะคนมีรหัส)
 let BASE = [], PTS = [], byK = new Map(), byPid = new Map(), TOTAL = 0, CNT = {};
+let fsOn = false; // โหมดเต็มจอ (ดูหัวข้อ "เต็มจอ" ท้ายไฟล์)
 const st = { on: new Set(CATS), q: '', sel: null, view: 'map', sub: 'all', tr: false, subCat: null, place: null }; // place = อำเภอ/จังหวัดที่ค้นแล้วกดเลือก {name, b} — จำไว้ตอนเปลี่ยนหมวด
 const BKK = 'กรุงเทพมหานคร';
 const admTxt = (a, v) => !v ? '' : v === BKK ? `เขต${a} กรุงเทพฯ` : `อ.${a} จ.${v}`;
@@ -277,7 +278,9 @@ function render() {
   const size = map.getSize(), z = map.getZoom(), pad = 60;
   const onScr = [];
   let selO = null;
-  for (const p of visible()) {
+  const vis = visible();
+  if (fsOn) fsPillUpd(vis.length); // ป้ายหมวดตอนเต็มจอ: ชื่อหมวด/ประเภท + จำนวนจุดที่แสดง
+  for (const p of vis) {
     const pt = map.latLngToContainerPoint([p.la, p.lo]);
     if (pt.x < -pad || pt.y < -pad || pt.x > size.x + pad || pt.y > size.y + pad) continue;
     if (p.k === st.sel) selO = { p, x: pt.x, y: pt.y }; else onScr.push({ p, x: pt.x, y: pt.y });
@@ -913,7 +916,48 @@ function closeSheet() {
   scrim.hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 scrim.onclick = closeSheet;
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!scrim.hidden) closeSheet(); else if (st.sel !== null) closeCard(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!scrim.hidden) closeSheet(); else if (st.sel !== null) closeCard(); else if (fsOn) fsOpen ? fsMenu(false) : setFs(false); } });
+
+// ---------- เต็มจอ (เจ้าของเลือกแบบ A แชท 32) ----------
+// ซ่อนแถบบน (ค้นหา · หมวด · ประเภท) + แถบล่าง (แท็บ) → แผนที่เต็มจอ · คอม/Android ซ่อนแถบเบราว์เซอร์ด้วย (iPhone Safari ไม่ยอม → ซ่อนได้แค่แถบของแอป)
+// มุมซ้ายบนมีป้ายหมวด กดแล้วแถบหมวด/ประเภทโผล่ทับแผนที่ · เลือกประเภทแล้วพับเก็บเอง (ยกเว้นปุ่มน่าลองที่ต้องกดคู่กับประเภท)
+const appEl = document.querySelector('.app'), fsBtn = $('#fs'), fsPill = $('#fsPill');
+const FS_IN = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', FS_OUT = '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>';
+let fsOpen = false;
+function fsBtnUpd() {
+  fsBtn.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${fsOn ? FS_OUT : FS_IN}</svg>`;
+  fsBtn.setAttribute('aria-pressed', fsOn); fsBtn.setAttribute('aria-label', fsOn ? 'ออกจากเต็มจอ' : 'เต็มจอ');
+}
+function fsMenu(open) {
+  fsOpen = open; appEl.classList.toggle('fsopen', open); fsPill.setAttribute('aria-expanded', open);
+  if (open) { const b = $('#chips [aria-pressed=true]'); if (b) b.focus(); } else if (fsOn) fsPill.focus();
+}
+function setFs(on) {
+  fsOn = on; appEl.classList.toggle('fs', on); fsPill.hidden = !on; fsMenu(false); fsBtnUpd();
+  if (on) {
+    setView('map'); results.hidden = true;
+    const d = document.documentElement; // เต็มจอจริงของเบราว์เซอร์ (ถ้าเครื่องยอม) · ไม่ยอมก็ใช้แบบซ่อนแถบอย่างเดียว
+    if (d.requestFullscreen && !document.fullscreenElement) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => { });
+  } else if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => { });
+  requestAnimationFrame(() => { map.invalidateSize(); draw(); });
+}
+function fsPillUpd(n) {
+  const c = oneCat();
+  let t = c ? CAT[c].t : 'ทุกหมวด';
+  if (c && st.sub !== 'all') t += ' · ' + subName(c, st.sub);
+  if (c === 'eat' && st.tr) t += ' · น่าลอง';
+  if (st.place) t += ' · ' + st.place.name;
+  fsPill.className = 'fspill' + (c ? ' c-' + c : '');
+  fsPill.innerHTML = `${ic(c || 'map')}<span>${esc(t)}</span><b>${n.toLocaleString('th-TH')}</b>${ic('down', 'i dn')}`;
+  fsPill.setAttribute('aria-label', `แผนที่แสดง ${t} ${n} จุด · กดเพื่อเลือกหมวดและประเภท`);
+}
+fsBtn.addEventListener('click', () => setFs(!fsOn));
+fsPill.addEventListener('click', () => fsMenu(true));
+$('#fsDone').addEventListener('click', () => fsMenu(false));
+$('#sub').addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (fsOn && b && b.dataset.sub !== 'try') fsMenu(false); });
+map.on('click', () => { if (fsOpen) fsMenu(false); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && fsOn) setFs(false); }); // กด Esc / ปุ่มย้อนกลับของเบราว์เซอร์ = ออกจากเต็มจอทั้งหมด
+fsBtnUpd();
 document.addEventListener('click', e => {
   if (e.target.closest('.sheet [data-x]')) return closeSheet();
   if (e.target.closest('[data-addpt]')) return openAdd(false);
