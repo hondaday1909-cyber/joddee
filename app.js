@@ -400,13 +400,30 @@ function placeBounds(kind, key) {
   return L.latLngBounds([-bb[3], bb[0] / K], [-bb[1], bb[2] / K]);
 }
 let whereTxt = null;
+// ป้ายอำเภอมุมล่าง (เจ้าของเลือก แชท 32): คอม = อำเภอตรงที่เมาส์ชี้ · มือถือ = อำเภอตรงที่นิ้วแตะ (มีวงเล็กบอกจุด)
+// ยังไม่ได้ชี้/แตะ · เมาส์ออกนอกแผนที่ · จุดที่แตะหลุดจอ = อำเภอตรงกลางแผนที่ (แบบเดิม)
+const HOVER = matchMedia('(hover: hover) and (pointer: fine)').matches;
+let whereAt = null, whereRaf = 0, tapDot = null;
 function updateWhere() {
-  const z = map.getZoom(), c = map.getCenter();
+  if (whereAt && !HOVER && !map.getBounds().contains(whereAt)) clearWhereAt();
+  const z = map.getZoom(), c = whereAt || map.getCenter();
   let t;
-  if (z < 7) t = 'ประเทศไทย';
+  if (z < 7 && !whereAt) t = 'ประเทศไทย';
   else if (!GEO) t = whereTxt || '…';
   else { const d = whereIs(c.lat, c.lng); t = d ? admTxt(d.amp, d.pro) : 'นอกเขตไทย / ทะเล'; }
   if (t !== whereTxt) { whereTxt = t; $('#where').textContent = t; }
+}
+function clearWhereAt() { whereAt = null; if (tapDot) { tapDot.remove(); tapDot = null; } }
+if (HOVER) {
+  map.on('mousemove', e => { whereAt = e.latlng; if (!whereRaf) whereRaf = requestAnimationFrame(() => { whereRaf = 0; updateWhere(); }); });
+  map.on('mouseout', () => { clearWhereAt(); updateWhere(); });
+} else {
+  map.on('click', e => {
+    if (picking) return; // กำลังเลือกตำแหน่ง (ตั้งตำแหน่งของฉัน/เพิ่มจุด) ไม่ใช่ถามอำเภอ
+    whereAt = e.latlng;
+    if (tapDot) tapDot.setLatLng(e.latlng); else tapDot = L.circleMarker(e.latlng, { radius: 9, weight: 3, className: 'tapdot', interactive: false }).addTo(map);
+    updateWhere();
+  });
 }
 function refreshMeAdm() {
   if (!GEO || me.src === 'sample') return;

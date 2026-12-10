@@ -289,3 +289,5 @@ pre{white-space:pre-wrap;font:15px/1.5 "IBM Plex Sans Thai",sans-serif;backgroun
 .fspill .dn{width:20px;height:20px;flex:none;color:var(--mute)}
 .fs.fsopen .bars{display:block;position:absolute;left:0;right:0;top:0;z-index:8;padding-top:calc(8px + env(safe-area-inset-top));background:var(--bg);box-shadow:0 10px 28px rgb(0 0 0/.45);max-height:100%;overflow:auto}
 .fs.fsopen .fsdone{display:block;width:calc(100% - 16px);margin:0 8px 8px;min-height:48px;border:2px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--ink);font:600 16px/1.2 "IBM Plex Sans Thai",sans-serif}
+/* วงจุดที่นิ้วแตะ (มือถือ) = จุดที่ป้ายอำเภอมุมล่างกำลังบอก (แชท 32) */
+.tapdot{stroke:var(--ink);stroke-dasharray:5 4;fill:var(--ink);fill-opacity:.12} /* ขาว/ดำประ ไม่ใช้ส้ม (ส้ม = ตำแหน่งของฉัน) */
