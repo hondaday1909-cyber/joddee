@@ -189,12 +189,17 @@ const START_TH = !matchMedia('(hover: hover) and (pointer: fine)').matches;
 const TH_BOX = L.latLngBounds([5.6, 97.3], [20.5, 105.65]);
 const map = L.map('map', {
   zoomControl: false, minZoom: 5, maxZoom: 19, worldCopyJump: false,
-  maxBounds: [[2, 92], [24, 110]], maxBoundsViscosity: 0.8, tapTolerance: 12,
+  maxBounds: [[2, 92], [27, 110]], // เหนือ 27 (เดิม 24): จอเล็กซูมออกมาก กรอบเดิมดันไทยขึ้นไปใต้ป้ายตัวอย่าง (แชท 36) maxBoundsViscosity: 0.8, tapTolerance: 12,
 });
 // ซูมแบบทศนิยมครั้งเดียว ให้ประเทศไทยเต็มจอที่สุด (ซูมปกติขยับทีละ 1 → ได้แค่เล็กไป/ล้นจอ) แล้วกลับเป็นทีละ 1
 function fitTH() {
   map.invalidateSize();
-  map.options.zoomSnap = 0; map.fitBounds(TH_BOX, { padding: [6, 6], animate: false }); map.options.zoomSnap = 1;
+  // ป้าย "ตำแหน่งตัวอย่าง" ขึ้นอยู่ → เว้นที่ด้านบนเท่าป้าย ไม่ให้บังภาคเหนือ (เจ้าของเลือก แชท 36)
+  const s = $('#sample'), top = s.hidden ? 6 : s.offsetTop + s.offsetHeight + 6;
+  map.options.zoomSnap = 0;
+  // จอเล็กมาก (เช่น 360×640) ซูม 5 ยังใส่ทั้งประเทศไม่พอ → ยอมให้ซูมออกได้เท่าที่ต้องใช้ (ปกติต่ำสุด 5)
+  map.setMinZoom(3); map.setMinZoom(Math.min(5, map.getBoundsZoom(TH_BOX, false, L.point(12, top + 6))));
+  map.fitBounds(TH_BOX, { paddingTopLeft: [6, top], paddingBottomRight: [6, 6], animate: false }); map.options.zoomSnap = 1;
 }
 if (START_TH) fitTH(); else map.setView([me.la, me.lo], me.src === 'sample' ? 9 : 11);
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
