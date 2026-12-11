@@ -18,7 +18,8 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 [tabindex="-1"]:focus{outline:none}
 [hidden]{display:none!important}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+/* ซ่อนจากตา (ช่องดักบอท ป้ายสำหรับโปรแกรมอ่านจอ) · .sheet .vh ต้องชนะ .sheet input{width:100%} ไม่งั้นกล่องล้นจอ (แชท 40) */
+.vh,.sheet .vh{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0)}
 .i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .app{height:100%;display:flex;flex-direction:column}
 .top{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px 10px;background:var(--bg);position:relative;z-index:5}
