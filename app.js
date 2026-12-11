@@ -534,7 +534,59 @@ $('#locate').onclick = () => {
 $('#sample').innerHTML = `<span>ตำแหน่งตัวอย่าง: ${SAMPLE.place}</span><small>กดเพื่อใช้ตำแหน่งจริง หรือตั้งเอง</small>`;
 $('#sample').onclick = () => $('#locate').click();
 
-// อ่านพิกัดจากข้อความ: "13.65, 100.61" · 13°39'31.4"N 100°37'05.8"E · ลิงก์ Google Maps (/dir/ · !3d!4d · q= · @)
+// ---------- Plus Code (Open Location Code) · เขียนเองตามสเปกของ Google ไม่ใช้ไลบรารี (เจ้าของขอ แชท 40) ----------
+// มือถือ: แตะร้านใน Google Maps → "เกี่ยวกับ" มีบรรทัด "F47Q+PP ตำบล เขาชัยสน อำเภอ เขาชัยสน พัทลุง" คัดลอกมาวางได้เลย
+// รหัสสั้น (4 ตัวหน้า +) บอกตำแหน่งในช่องกว้าง 1 องศา → ต้องมีจุดอ้างอิงใกล้ ๆ = จุดกลางอำเภอ/จังหวัดที่เขียนต่อท้าย
+const OLC = '23456789CFGHJMPQRVWX';
+function olcDecode(code) { // รหัสเต็ม → จุดกลางช่อง [la, lo]
+  const c = code.replace('+', '');
+  let la = -90, lo = -180, rla = 400, rlo = 400;
+  for (let i = 0; i < c.length; i++) {
+    const v = OLC.indexOf(c[i]);
+    if (i < 10) { if (i % 2 === 0) { rla /= 20; la += v * rla; } else { rlo /= 20; lo += v * rlo; } }
+    else { rla /= 5; rlo /= 4; la += Math.floor(v / 4) * rla; lo += (v % 4) * rlo; }
+  }
+  return [la + rla / 2, lo + rlo / 2];
+}
+function olcPrefix(la, lo, n) { // n ตัวแรกของรหัสเต็มของจุดอ้างอิง
+  let a = la + 90, b = lo + 180, r = 20, s = '';
+  while (s.length < n) { const x = Math.floor(a / r), y = Math.floor(b / r); s += OLC[x] + OLC[y]; a -= x * r; b -= y * r; r /= 20; }
+  return s;
+}
+// หาอำเภอ/จังหวัดจากข้อความท้ายรหัส · ชื่อหลังคำว่า "อำเภอ/เขต/อ." มาก่อน (ชื่อตำบลอาจซ้ำชื่ออำเภออื่น)
+function olcPlace(txt) {
+  if (!GEO) return null;
+  const t = txt.replace(/\s+/g, '');
+  const pros = new Set(GEO.dist.filter(d => t.includes(d.pro)).map(d => d.pro));
+  const ds = GEO.dist.filter(d => (!pros.size || pros.has(d.pro)) && t.includes(d.amp));
+  const tagged = ds.filter(d => ['อำเภอ', 'เขต', 'อ.'].some(w => t.includes(w + d.amp)));
+  const d = (tagged.length ? tagged : ds).sort((a, b) => b.amp.length - a.amp.length)[0];
+  if (d) return { la: d.la, lo: d.lo, in: x => !!x && x.amp === d.amp && x.pro === d.pro };
+  if (pros.size !== 1) return null;
+  const pd = GEO.dist.filter(x => pros.has(x.pro));
+  return { la: pd.reduce((s, x) => s + x.la, 0) / pd.length, lo: pd.reduce((s, x) => s + x.lo, 0) / pd.length, in: x => !!x && pros.has(x.pro) };
+}
+// คืน [la, lo] + .how: 'plus' (รหัสเต็ม หรือเจอชื่ออำเภอ/จังหวัด) · 'plus?' (ไม่เจอชื่อ → เทียบกับกลางแผนที่ ผู้ใช้ต้องดูชื่ออำเภอเอง)
+function parsePlus(s) {
+  const m = s.toUpperCase().match(/(?:^|[^0-9A-Z])([2-9CFGHJMPQRVWX]{4,8})\+([2-9CFGHJMPQRVWX]{2,5})?(?![0-9A-Z])/);
+  if (!m || m[1].length % 2) return null;
+  const code = m[1] + '+' + (m[2] || '');
+  if (m[1].length === 8) return Object.assign(olcDecode(code), { how: 'plus' });
+  const pad = 8 - m[1].length, res = Math.pow(20, 2 - pad / 2);
+  const pl = olcPlace(s.slice(m.index + m[0].length));
+  const c = map.getCenter(), ref = pl || { la: c.lat, lo: c.lng };
+  let [la, lo] = olcDecode(olcPrefix(ref.la, ref.lo, pad) + code);
+  if (ref.la + res / 2 < la) la -= res; else if (ref.la - res / 2 > la) la += res;
+  if (ref.lo + res / 2 < lo) lo -= res; else if (ref.lo - res / 2 > lo) lo += res;
+  // อำเภอ/จังหวัดใหญ่: จุดกลางอาจห่างเกินครึ่งช่อง → ลองช่องข้าง ๆ ที่ตกในอำเภอ/จังหวัดนั้นจริง
+  if (pl && !pl.in(whereIs(la, lo))) {
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]])
+      if (pl.in(whereIs(la + a * res, lo + b * res))) { la += a * res; lo += b * res; break; }
+  }
+  return Object.assign([la, lo], { how: pl ? 'plus' : 'plus?' });
+}
+
+// อ่านพิกัดจากข้อความ: "13.65, 100.61" · 13°39'31.4"N 100°37'05.8"E · ลิงก์ Google Maps (/dir/ · !3d!4d · q= · @) · ไม่เจอ → Plus Code
 function parseLL(s) {
   const dms = s.match(/(\d{1,3})\s*°\s*(?:(\d{1,2})\s*['′]\s*)?(?:([\d.]+)\s*["″]\s*)?([NS])[\s,]*(\d{1,3})\s*°\s*(?:(\d{1,2})\s*['′]\s*)?(?:([\d.]+)\s*["″]\s*)?([EW])/i);
   if (dms) {
@@ -548,19 +600,23 @@ function parseLL(s) {
     const m = s.match(new RegExp(p));
     if (m) return [+m[1], +m[2]];
   }
-  return null;
+  return parsePlus(s.replace(/%2B/gi, '+'));
 }
 const inTH = (la, lo) => la > 5 && la < 21 && lo > 97 && lo < 106;
+// ข้อความช่องวางตำแหน่ง ใช้ทั้งแผ่นตั้งตำแหน่งของฉันและแผ่นเพิ่มจุด (แก้ที่นี่ที่เดียว)
+const PASTE_LBL = 'หรือวาง Plus Code / พิกัด / ลิงก์จาก Google Maps', PASTE_PH = 'เช่น F47Q+PP เขาชัยสน พัทลุง';
+const PASTE_HINT = 'ง่ายสุด: แตะร้านหรือสถานที่ใน Google Maps → เลื่อนลงที่หัวข้อ "เกี่ยวกับ" → คัดลอกบรรทัดที่มีเครื่องหมาย\u00a0+ (เช่น F47Q+PP ตำบล… อำเภอ… จังหวัด) มาวางทั้งบรรทัด · ลิงก์ย่อ (maps.app.goo.gl) อ่านไม่ได้';
+const pasteErr = v => /goo\.gl|g\.co/.test(v) ? 'ลิงก์ย่อแบบนี้อ่านตำแหน่งไม่ได้ ให้คัดลอกบรรทัด Plus Code (เช่น F47Q+PP …) มาวางแทน' : 'อ่านตำแหน่งไม่ได้ ตัวอย่างที่ใช้ได้: F47Q+PP เขาชัยสน พัทลุง หรือ 13.6588, 100.6182';
 function openMeSheet(why) {
   const s = $('#mewhere');
   s.innerHTML = head('ตั้งตำแหน่งของฉัน', esc(why || 'ตั้งตำแหน่งเองได้ 2 วิธี แล้วระยะทางและเวลาขับของทุกจุดจะนับจากตรงนั้น')) +
     `<div class="acts"><button type="button" class="b go" id="mepick">${ic('nav')}<span>แตะบนแผนที่</span></button>` +
     `<button type="button" class="b" id="megps">${ic('nav')}<span>ลอง GPS อีกครั้ง</span></button>` +
     `<button type="button" class="b" id="mego">${ic('place')}<span>ไปที่ตำแหน่งตอนนี้</span></button></div>` +
-    `<form id="mef" novalidate><label for="mell">หรือวางพิกัด / ลิงก์จาก Google Maps</label>` +
-    `<input id="mell" autocomplete="off" inputmode="url" placeholder="เช่น 13.6588, 100.6182">` +
+    `<form id="mef" novalidate><label for="mell">${PASTE_LBL}</label>` +
+    `<input id="mell" autocomplete="off" placeholder="${PASTE_PH}">` +
     `<p class="err" id="meerr" hidden></p><button class="b go" type="submit">${ic('place')}<span>ใช้ตำแหน่งนี้</span></button></form>` +
-    `<p class="hint">เอาพิกัดจาก Google Maps: กดค้างตรงจุดที่คุณอยู่ แล้วแตะตัวเลขพิกัดเพื่อคัดลอก · ลิงก์ย่อ (maps.app.goo.gl) อ่านไม่ได้ ให้คัดลอกตัวเลขพิกัด หรือลิงก์จากช่องที่อยู่ด้านบนของเบราว์เซอร์แทน</p>`;
+    `<p class="hint">${esc(PASTE_HINT)}</p>`;
   openSheet('mewhere');
 }
 $('#mewhere').addEventListener('click', e => {
@@ -575,11 +631,12 @@ $('#mewhere').addEventListener('submit', e => {
   e.preventDefault();
   const v = $('#mell').value.trim(), err = $('#meerr'), ll = parseLL(v);
   err.hidden = false;
-  if (!v) { err.textContent = 'ยังไม่ได้วางอะไร วางพิกัดหรือลิงก์จาก Google Maps'; return; }
-  if (!ll) { err.textContent = /goo\.gl|g\.co/.test(v) ? 'ลิงก์ย่อแบบนี้อ่านพิกัดไม่ได้ ให้คัดลอกตัวเลขพิกัดมาวางแทน' : 'อ่านพิกัดไม่ได้ ตัวอย่างที่ใช้ได้: 13.6588, 100.6182'; return; }
+  if (!v) { err.textContent = 'ยังไม่ได้วางอะไร วาง Plus Code พิกัด หรือลิงก์จาก Google Maps'; return; }
+  if (!ll) { err.textContent = pasteErr(v); return; }
   if (!inTH(ll[0], ll[1])) { err.textContent = 'พิกัดนี้ไม่ได้อยู่ในไทย ตรวจว่าไม่ได้สลับตัวเลข (ตัวแรกควรอยู่ราว 5–21)'; return; }
   err.hidden = true; closeSheet(); setView('map'); setMe(ll[0], ll[1], 'set');
-  toast('ตั้งตำแหน่งแล้ว · ระยะและเวลาขับนับจากตรงนี้');
+  const d = ll.how === 'plus?' && whereIs(ll[0], ll[1]); // Plus Code ไม่มีชื่ออำเภอ → บอกว่าได้ที่ไหน ให้ผู้ใช้ตรวจ
+  toast(d ? `ตั้งตำแหน่งแล้วที่ ${admTxt(d.amp, d.pro)} · ถ้าไม่ใช่ ให้วางบรรทัด Plus Code พร้อมชื่ออำเภอ` : 'ตั้งตำแหน่งแล้ว · ระยะและเวลาขับนับจากตรงนี้');
 });
 // picking: 'me' = ตั้งตำแหน่งของฉัน · 'add' = เลือกตำแหน่งจุดใหม่ (แผ่นเพิ่มจุด)
 function pickAt(ll) {
@@ -1348,7 +1405,7 @@ function addLocHtml() {
   const d = whereIs(add.la, add.lo);
   const near = PTS.map(p => [p, km(add.la, add.lo, p.la, p.lo)]).filter(x => x[1] < 0.15).sort((a, b) => a[1] - b[1])[0];
   return `<p class="aloc"><b>${add.la.toFixed(5)}, ${add.lo.toFixed(5)}</b><span>${d ? esc(admTxt(d.amp, d.pro)) : ''}</span>` +
-    `<small>${{ me: 'ตำแหน่งของฉันตอนนี้', tap: 'แตะบนแผนที่', paste: 'จากพิกัด/ลิงก์ที่วาง' }[add.how] || ''}</small></p>` +
+    `<small>${{ me: 'ตำแหน่งของฉันตอนนี้', tap: 'แตะบนแผนที่', paste: 'จากพิกัด/ลิงก์ที่วาง', plus: 'จาก Plus Code', 'plus?': 'จาก Plus Code ที่ไม่มีชื่ออำเภอ · ตรวจชื่ออำเภอด้านบนว่าถูกไหม' }[add.how] || ''}</small></p>` +
     (near ? `<p class="hint">ใกล้ ๆ มี "${esc(near[0].n)}" อยู่แล้ว (${Math.round(near[1] * 1000)} ม.) ถ้าเป็นที่เดียวกัน ใช้ "แก้ข้อมูล" หรือ "ช่วยเติม" ในการ์ดของจุดนั้นแทน</p>` : '');
 }
 const addBtnTxt = () => !isOwner() ? 'ส่งให้เจ้าของแอปตรวจ' : add.vis === 'priv' ? 'บันทึกเป็นจุดส่วนตัว' : 'บันทึก ขึ้นแอปเลย';
@@ -1359,7 +1416,7 @@ function renderAdd() {
     `<form id="addf" novalidate><fieldset class="fs"><legend>ตำแหน่ง</legend><div id="aloc">${addLocHtml()}</div>` +
     `<div class="acts al"><button type="button" class="b" id="aame" ${me.src === 'sample' ? 'disabled' : ''}>${ic('nav')}<span>ตำแหน่งของฉัน</span></button>` +
     `<button type="button" class="b" id="aatap">${ic('place')}<span>แตะบนแผนที่</span></button></div>` +
-    `<label for="aall">หรือวางพิกัด / ลิงก์จาก Google Maps</label><input id="aall" autocomplete="off" inputmode="url" placeholder="เช่น 13.6588, 100.6182"></fieldset>` +
+    `<label for="aall">${PASTE_LBL}</label><input id="aall" autocomplete="off" placeholder="${PASTE_PH}"><p class="hint">${esc(PASTE_HINT)}</p></fieldset>` +
     `<label for="aan">ชื่อจุด</label><input id="aan" maxlength="120" autocomplete="off" value="${esc(add.n)}">` +
     `<fieldset class="yn"><legend>หมวด</legend>${CATS.map(c => `<label><input type="radio" name="aac" value="${c}" ${add.c === c ? 'checked' : ''}><span>${CAT[c].t}</span></label>`).join('')}</fieldset>` +
     (own ? `<fieldset class="vis"><legend>ใครเห็นจุดนี้</legend>` +
@@ -1376,7 +1433,7 @@ $('#add').addEventListener('input', e => {
   if (t.id === 'aano') add.no = t.value;
   if (t.name === 'aac') add.c = t.value;
   if (t.name === 'aav') { add.vis = t.value; $('#aabt').textContent = addBtnTxt(); }
-  if (t.id === 'aall') { const ll = parseLL(t.value.trim()); if (ll && inTH(ll[0], ll[1])) setAddLL(ll[0], ll[1], 'paste'); }
+  if (t.id === 'aall') { const ll = parseLL(t.value.trim()); if (ll && inTH(ll[0], ll[1])) setAddLL(ll[0], ll[1], ll.how || 'paste'); }
 });
 $('#add').addEventListener('click', e => {
   if (e.target.closest('#aame')) setAddLL(me.la, me.lo, 'me');
@@ -1391,7 +1448,7 @@ $('#add').addEventListener('submit', async e => {
   const say = m => { err.hidden = false; err.textContent = m; };
   if (raw) {
     const ll = parseLL(raw);
-    if (!ll) return say(/goo\.gl|g\.co/.test(raw) ? 'ลิงก์ย่อแบบนี้อ่านพิกัดไม่ได้ ให้คัดลอกตัวเลขพิกัดมาวางแทน' : 'อ่านพิกัดที่วางไม่ได้ ตัวอย่างที่ใช้ได้: 13.6588, 100.6182');
+    if (!ll) return say(pasteErr(raw));
     if (!inTH(ll[0], ll[1])) return say('พิกัดที่วางไม่ได้อยู่ในไทย ตรวจว่าไม่ได้สลับตัวเลข (ตัวแรกควรอยู่ราว 5–21)');
   }
   if (add.la == null) return say('ยังไม่ได้เลือกตำแหน่ง กด "ตำแหน่งของฉัน" หรือ "แตะบนแผนที่" หรือวางพิกัด');
@@ -1500,7 +1557,7 @@ $('#about').addEventListener('click', async e => {
       'เลือกตำแหน่ง 1 ใน 3 วิธี:' + ul([
         '<b>ตำแหน่งของฉัน</b> — ใช้เมื่อยืนอยู่ตรงจุดนั้น (ต้องเปิด GPS)',
         '<b>แตะบนแผนที่</b> — ซูม/เลื่อนหาก่อน แล้วแตะตรงจุดนั้น',
-        '<b>วางพิกัด หรือลิงก์จาก Google Maps</b> — ใน Google Maps กดค้างตรงจุด แล้วแตะตัวเลขพิกัดเพื่อคัดลอก มาวางในช่อง (ลิงก์ย่อ maps.app.goo.gl ใช้ไม่ได้)',
+        '<b>วาง Plus Code จาก Google Maps</b> (ง่ายสุด ไม่ต้องอยู่ที่นั่น) — แตะร้านใน Google Maps → เลื่อนลงที่หัวข้อ "เกี่ยวกับ" → คัดลอกบรรทัดที่มีเครื่องหมาย + เช่น <b>F47Q+PP ตำบล เขาชัยสน อำเภอ เขาชัยสน พัทลุง</b> มาวางทั้งบรรทัด · วางตัวเลขพิกัด หรือลิงก์เต็มจากเบราว์เซอร์ก็ได้ (ลิงก์ย่อ maps.app.goo.gl ใช้ไม่ได้)',
       ]),
       'ใส่ <b>ชื่อจุด</b> (อย่างน้อย 3 ตัวอักษร) และเลือก <b>หมวด</b>',
       'เขียนรายละเอียดได้ เช่น จอดได้กี่คัน มีไฟ น้ำ ห้องน้ำไหม ค่าจอดเท่าไร (ไม่ใส่ก็ได้)',
