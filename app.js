@@ -1255,7 +1255,8 @@ async function checkKey(code, manual) {
   let j;
   try { j = await api({ a: 'me', code }); } catch (e) { return { r: 'net' }; }
   if (j && j.ok) {
-    OV.key = { code, who: j.who || '', until: j.until || '', role: j.role === 'owner' ? 'owner' : 'view', priv: Array.isArray(j.priv) ? j.priv : [], t: Date.now() };
+    OV.key = { code, who: j.who || '', until: j.until || '', role: j.role === 'owner' ? 'owner' : 'view', priv: Array.isArray(j.priv) ? j.priv : [], t: Date.now(),
+      wait: Math.max(0, j.wait | 0), sheet: /^https:\/\/docs\.google\.com\//.test(j.sheet || '') ? j.sheet : '' }; // wait/sheet: ตารางส่งมาเฉพาะรหัสเจ้าของ
     store.set(KK, OV.key); store.set(KGONE, null);
     rebuild();
     return { r: 'ok' };
@@ -1274,7 +1275,19 @@ let keyBusy = false;
 async function refreshKey(force) {
   if (!OV.key || keyBusy || (!force && Date.now() - (OV.key.t || 0) < 120e3)) return;
   keyBusy = true;
-  try { const r = await checkKey(OV.key.code, false); if (r.r === 'ok' && !$('#key').hidden) renderKey(); } finally { keyBusy = false; }
+  try {
+    const r = await checkKey(OV.key.code, false);
+    if (r.r === 'ok') { if (!$('#key').hidden) renderKey(); else ownerWait(); }
+  } finally { keyBusy = false; }
+}
+// เจ้าของ: มีรายการ "รอ" ในตาราง (คนอื่นส่งเข้ามา) → บอกครั้งเดียว บอกใหม่เมื่อจำนวนเพิ่ม (เจ้าของเลือก แชท 40 · คู่กับอีเมลเตือนใน Code.gs)
+let waitShown = 0;
+function ownerWait() {
+  const k = OV.key;
+  if (!k || k.role !== 'owner' || !k.wait) { waitShown = 0; return; }
+  if (k.wait <= waitShown) return;
+  waitShown = k.wait;
+  toast(`มี ${k.wait} รายการรอคุณตรวจในตาราง`, k.sheet ? 'เปิดตาราง' : '', () => open(k.sheet, '_blank', 'noopener'));
 }
 function renderKey() {
   const k = OV.key, gone = store.get(KGONE);
@@ -1285,7 +1298,8 @@ function renderKey() {
       `<dt>รหัส</dt><dd>${esc(k.code)}</dd><dt>รหัสของ</dt><dd>${esc(k.who)}</dd>` +
       `<dt>ใช้ได้ถึง</dt><dd>${k.until ? fmtDay(k.until) + ` <small>(${left > 0 ? 'อีก ' + left + ' วัน' : 'วันสุดท้าย'})</small>` : 'ไม่หมดอายุ'}</dd>` +
       `<dt>เปิดให้เห็น</dt><dd>จุดส่วนตัว ${ps.length} จุด</dd>` +
-      (k.role === 'owner' ? `<dt>สิทธิ์</dt><dd>เจ้าของแอป · เพิ่มจุดขึ้นแอปทันที</dd>` : '') + `</dl>` +
+      (k.role === 'owner' ? `<dt>สิทธิ์</dt><dd>เจ้าของแอป · เพิ่มจุดขึ้นแอปทันที</dd>` +
+        `<dt>รอตรวจ</dt><dd>${k.wait ? k.wait + ' รายการ' : 'ไม่มี'}${k.sheet ? ` <a class="lnk" href="${esc(k.sheet)}" target="_blank" rel="noopener">เปิดตาราง</a>` : ''}</dd>` : '') + `</dl>` +
       (ps.length ? `<ul class="kp">${ps.map(p => `<li><button type="button" class="lnk" data-go="${p.k}">${esc(p.n)}</button><small>${p.v ? esc(admTxt(p.a, p.v)) : ''}</small></li>`).join('')}</ul>` : '') + `</div>`;
   } else if (gone) {
     box = `<div class="kgone"><b>รหัส ${esc(gone.code || '')} ${gone.why === 'expired' ? 'หมดอายุแล้ว' + (gone.until ? ' (' + fmtDay(gone.until) + ')' : '') : 'ใช้ไม่ได้แล้ว'}</b>` +
