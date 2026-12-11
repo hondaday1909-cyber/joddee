@@ -94,6 +94,9 @@ main{flex:1;position:relative;overflow:hidden}
 .pin.on{width:56px;height:56px;margin:-28px 0 0 -28px;background:var(--c);color:var(--bg);box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 35%,transparent)}
 .pin.on .i{width:30px;height:30px}
 .pin.star::before{content:"";position:absolute;right:-7px;top:-7px;width:16px;height:16px;border-radius:50%;background:var(--sun);border:3px solid var(--bg)}
+/* อุทยานประกาศปิดทั้งแห่งอยู่ตอนนี้ (เจ้าของเลือก แชท 38): วงแดงมีกากบาทขาว มุมล่างขวา (มุมล่างซ้าย = โน้ต · มุมบนขวา = ทริป) */
+.pin.shut::after,.lgpin.shut::after{content:"";position:absolute;right:-8px;bottom:-8px;width:18px;height:18px;border-radius:50%;border:3px solid var(--bg);background:#d92d20 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2.5 2.5l5 5M7.5 2.5l-5 5' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/11px no-repeat}
+.lgpin.shut::after{border-color:var(--panel)}
 .dotnote{position:absolute;left:-6px;bottom:-6px;width:14px;height:14px;border-radius:4px;background:#f4d35e;border:3px solid var(--bg)}
 .cl{min-width:46px;height:46px;margin:-23px 0 0 -23px;padding:0 8px;border-radius:23px;border:3px solid var(--ink);background:var(--bg);color:var(--ink);font:700 19px/40px "Chakra Petch",sans-serif;text-align:center;white-space:nowrap}
 .jdm{outline:none}
@@ -228,7 +231,8 @@ body[data-view=near] [data-panel=near],body[data-view=trip] [data-panel=trip]{di
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:90%;overflow:auto;z-index:2001;background:var(--panel);border-radius:22px 22px 0 0;padding:0 16px calc(22px + env(safe-area-inset-bottom))}
 .sh{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--panel);padding:12px 0 6px;z-index:1}
 .sh h2{font:700 28px "Chakra Petch","IBM Plex Sans Thai",sans-serif;margin:0}
-.sub{margin:0 0 12px;color:var(--mute);font-size:16px}
+/* คำอธิบายใต้หัวแผ่น — เดิมชื่อ .sub ชนกับแถบปุ่มประเภท (.sub) เลยมีพื้นสีกรอบ (แก้แชท 38) */
+.shsub{margin:0 0 12px;color:var(--mute);font-size:16px}
 .sheet label,.sheet legend{display:block;font-weight:600;margin:14px 0 6px}
 .sheet input,.sheet select,.sheet textarea{width:100%;font-size:18px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg);min-height:56px}
 .sheet input:focus,.sheet select:focus,.sheet textarea:focus{border-color:var(--sun);outline:none}
@@ -291,7 +295,8 @@ pre{white-space:pre-wrap;font:15px/1.5 "IBM Plex Sans Thai",sans-serif;backgroun
 .kgone b{color:var(--err)}
 .sheet>.kout{margin-top:10px}
 #toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:14px 20px;border-radius:14px;z-index:3000;max-width:calc(100% - 32px);font-weight:600}
-@media(min-width:700px){#results{left:auto;width:560px}}
+/* จอกว้าง (แชท 38 เจ้าของเลือก): ช่องค้นหากว้างสุด 640 · ผลค้นหาอยู่ใต้ช่อง กว้างเท่าช่อง · ปุ่มกลางคืนชิดขวาเหมือนเดิม · ตอนเต็มจอ ปุ่ม × อยู่ติดช่อง */
+@media(min-width:700px){.find{max-width:640px}#results{position:absolute;left:0;right:0;top:60px}.top>button{margin-left:auto}.fs.fsq .top>.fsqx{margin-left:0}}
 @media(min-width:900px){
 .panel{right:auto;width:470px;border-right:2px solid var(--line)}
 .card{left:16px;right:auto;bottom:16px;width:450px;border-radius:22px;border:2px solid var(--line);border-top:4px solid var(--c,var(--c-tour))}

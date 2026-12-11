@@ -354,6 +354,11 @@ function render() {
     if (one) {
       const s = m.getElement().firstElementChild;
       s.classList.toggle('on', st.sel === p.k); s.classList.toggle('star', inTrip(p.k));
+      if (s.classList.toggle('shut', shutNow(p)) !== (m.jd.shut || false)) { // อุทยานปิดทั้งแห่งตอนนี้ → วงแดง + บอกโปรแกรมอ่านจอ
+        m.jd.shut = !m.jd.shut;
+        const el = m.getElement(), lb = el.getAttribute('aria-label').replace(' · ปิดอยู่ตอนนี้', '');
+        el.setAttribute('aria-label', m.jd.shut ? lb + ' · ปิดอยู่ตอนนี้' : lb);
+      }
       m.setZIndexOffset(st.sel === p.k ? 1000 : 0);
     }
   }
@@ -812,10 +817,23 @@ function srcHtml(p) {
 // ประกาศปิดอุทยาน (แชท 36 · เจ้าของเลือก: ปิดทั้งอุทยาน + ปิดลาน/บ้านพัก) · data/close.json จาก tools/build-park-close.js
 // ไม่มีไฟล์/โหลดไม่ได้ = การ์ดไม่มีช่องนี้ แอปใช้ได้ปกติ
 let CLOSE = null;
-fetch('data/close.json').then(r => r.ok ? r.json() : null).then(J => { CLOSE = J; if (J && st.sel != null) select(st.sel, false, true); }).catch(() => { });
+fetch('data/close.json').then(r => r.ok ? r.json() : null).then(J => { CLOSE = J; if (J) render(); if (J && st.sel != null) select(st.sel, false, true); }).catch(() => { });
+const todayStr = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+const WHOLE = /^ปิดทั้งอุทยาน|^ปิดอุทยาน/; // ปิดทั้งอุทยาน (ไม่ใช่ปิดแค่ลาน/บ้านพัก)
+// หมุดวงแดง (เจ้าของเลือก แชท 38): เฉพาะอุทยานที่ปิดทั้งแห่ง "วันนี้" · หายเองเมื่อพ้นวันปิด · คำนวณใหม่วันละครั้ง
+let shutDay = '', shutSet = new Set();
+function shutNow(p) {
+  if (!CLOSE || !p.pid) return false;
+  const today = todayStr();
+  if (today !== shutDay) {
+    shutDay = today; shutSet = new Set();
+    for (const [pid, ix] of Object.entries(CLOSE.P)) if (ix.some(i => { const [, what, , from, to] = CLOSE.L[i]; return WHOLE.test(what) && (!from || from <= today) && (!to || today <= to); })) shutSet.add(pid);
+  }
+  return shutSet.has(p.pid);
+}
 function closeHtml(p) {
   const ix = CLOSE && p.pid && CLOSE.P[p.pid]; if (!ix) return '';
-  const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  const today = todayStr();
   const it = ix.map(i => { const [park, what, when, from, to, src, url] = CLOSE.L[i];
     const now = (!from || from <= today) && (!to || today <= to), past = !!to && to < today;
     return { park, what, when, from, now, past, src, url }; })
@@ -824,7 +842,7 @@ function closeHtml(p) {
     (x.url ? ` <a href="${esc(x.url)}" target="_blank" rel="noopener">ข่าว</a>` : '') + '</li>';
   const srcs = [...new Set(it.map(x => CLOSE.src[x.src]))].join(' · ');
   // ปิดบางจุด (ไม่ใช่ทั้งอุทยาน) → บอกให้ดูว่าตรงกับที่จะไปไหม ไม่ให้เข้าใจว่าจุดนี้ปิดทั้งหมด
-  const part = !it.some(x => x.now && /^ปิดทั้งอุทยาน|^ปิดอุทยาน/.test(x.what));
+  const part = !it.some(x => x.now && WHOLE.test(x.what));
   return `<section class="pclose${it.some(x => x.now) ? ' isnow' : ''}"><h3>ประกาศปิดใน อช.${esc(it[0].park)}</h3>` +
     (part ? '<p class="part">ปิดเฉพาะจุดที่เขียนไว้ ดูว่าตรงกับที่คุณจะไปไหม</p>' : '') + `<ul>${it.map(li).join('')}</ul>` +
     `<p>ที่มา: ${esc(srcs)} · ช่วงปิดอาจเปลี่ยน โทรถามอุทยานก่อนไป</p></section>`;
@@ -1048,7 +1066,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-addpt]')) return openAdd(false);
   const o = e.target.closest('[data-open]'); if (o) openSheet(o.dataset.open);
 });
-const head = (t, sub) => `<div class="sh"><h2 tabindex="-1">${t}</h2><button type="button" class="x" data-x aria-label="ปิด">${ic('close')}</button></div>${sub ? `<p class="sub">${sub}</p>` : ''}`;
+const head = (t, sub) => `<div class="sh"><h2 tabindex="-1">${t}</h2><button type="button" class="x" data-x aria-label="ปิด">${ic('close')}</button></div>${sub ? `<p class="shsub">${sub}</p>` : ''}`;
 
 // ถาม AI: ส่งชื่อพื้นที่ (อ./จ.) เป็นค่าเริ่มต้น · พิกัดละเอียดแนบเมื่อผู้ใช้เลือกเอง
 const PRESET = ['คืนนี้จอดนอนที่ไหนดี', 'มีที่เที่ยวใกล้ ๆ ที่รถบ้านเข้าได้ไหม', 'แวะกินอะไรดีระหว่างทาง'];
@@ -1432,6 +1450,7 @@ $('#about').addEventListener('click', async e => {
     CATS.map(c => li(`<span class="lgpin c-${c}">${ic(c)}</span>`, CAT[c].l)).join('') +
     li('<span class="lgcl">12</span>', 'หลายจุดอยู่ใกล้กัน กดเพื่อซูมเข้า') +
     li('<span class="lgpin c-sleep">' + ic('sleep') + '<span class="dotnote"></span></span>', 'สี่เหลี่ยมเหลือง = มีโน้ต เปิดการ์ดเพื่ออ่าน') +
+    li('<span class="lgpin c-sleep shut">' + ic('sleep') + '</span>', 'วงแดงกากบาท = อุทยานประกาศปิดทั้งแห่งอยู่ตอนนี้ เปิดการ์ดดูช่วงวันปิด') +
     li('<span class="lgpin c-eat try">' + ic('eat') + '</span>', 'ที่กินสีม่วง = ร้านน่าลอง') +
     li('<span class="lgpin c-priv">' + ic('priv') + '</span>', 'กุญแจทอง = จุดส่วนตัว เห็นเฉพาะคนที่มีรหัส') +
     li('<span class="lgpin c-sleep star">' + ic('sleep') + '</span>', 'จุดส้มมุมบน = อยู่ในทริปของฉัน') +
@@ -1453,6 +1472,7 @@ $('#about').addEventListener('click', async e => {
       'กดหมวดเดิมซ้ำ = กลับไปเห็นทุกหมวด',
       'วงกลมมีตัวเลข = หลายจุดอยู่ใกล้กัน กดเพื่อซูมเข้า',
       'กดหมุด = เปิดการ์ดรายละเอียด (ระยะทาง เวลาขับ โน้ต ข้อมูลรถบ้าน)',
+      'หมุดมี <b>วงแดงกากบาท</b> = อุทยานประกาศปิดทั้งแห่งอยู่ตอนนี้ (ความหมายเครื่องหมายอื่น ดูปุ่ม "สัญลักษณ์" ท้ายแผ่นนี้)',
     ])) +
     sec('ค้นหา', ul([
       'พิมพ์ชื่อจุด อำเภอ หรือจังหวัด ในช่องค้นหาด้านบน',
