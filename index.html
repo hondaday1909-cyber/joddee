@@ -41,6 +41,7 @@
       <div id="results" hidden></div>
     </div>
     <button type="button" id="night" aria-label="โหมดกลางวัน"></button>
+    <button type="button" id="fsqX" class="fsqx" aria-label="ปิดช่องค้นหา กลับไปดูแผนที่เต็มจอ"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </header>
   <div class="bars" id="bars">
     <nav id="chips" class="chips" aria-label="เลือกหมวด"></nav>
@@ -56,9 +57,10 @@
         <button type="button" id="zout" aria-label="ซูมออก"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
         <button type="button" id="locate" aria-label="ไปที่ตำแหน่งของฉัน (GPS)"><svg class="i" viewBox="0 0 24 24"><path d="M4 11.5 20 4l-7.5 16-1.8-6.7z"/></svg></button>
         <button type="button" id="addpt" aria-label="เพิ่มจุดใหม่"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M12 7v6M9 10h6"/></svg></button>
-        <button type="button" class="lgb" data-open="legend" aria-label="ความหมายสัญลักษณ์บนแผนที่">?</button>
+        <button type="button" class="lgb" data-open="help" aria-label="วิธีใช้แอป และความหมายสัญลักษณ์บนแผนที่">?</button>
         <button type="button" id="fs" aria-label="เต็มจอ" aria-pressed="false"></button>
       </div>
+      <button type="button" id="fsFind" class="fsfind" aria-label="ค้นหาชื่อจุด อำเภอ หรือจังหวัด" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
       <button type="button" id="fsPill" class="fspill" aria-expanded="false" hidden></button>
       <button type="button" id="sample" class="sample" hidden></button>
       <p class="where" aria-live="polite"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg><span id="where">กำลังโหลด…</span></p>
@@ -87,10 +89,12 @@
 <div class="sheet" id="fix" role="dialog" aria-modal="true" aria-label="ส่งข้อมูล" hidden></div>
 <div class="sheet" id="about" role="dialog" aria-modal="true" aria-label="เกี่ยวกับ" hidden></div>
 <div class="sheet" id="legend" role="dialog" aria-modal="true" aria-label="สัญลักษณ์บนแผนที่" hidden></div>
+<div class="sheet" id="help" role="dialog" aria-modal="true" aria-label="วิธีใช้จอดดี" hidden></div>
 <div class="sheet" id="mewhere" role="dialog" aria-modal="true" aria-label="ตั้งตำแหน่งของฉัน" hidden></div>
 <div id="toast" role="status" hidden></div>
 <noscript><p style="padding:16px">จอดดีต้องเปิด JavaScript ในเบราว์เซอร์ก่อนใช้งาน</p></noscript>
 <script src="lib/leaflet.js"></script>
+<script src="version.js"></script>
 <script src="sub.js"></script>
 <script src="app.js"></script>
 </body>

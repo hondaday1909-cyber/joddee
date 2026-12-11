@@ -675,6 +675,7 @@ results.addEventListener('click', e => {
   if (pl) {
     const [kind, key] = pl.dataset.place.split(':');
     results.hidden = true; closeCard(); setView('map'); q.blur();
+    if (fsQ) fsSearch(false); // เต็มจอ: เลือกแล้วเก็บช่องค้นหา เห็นแผนที่เต็มอีกครั้ง
     const b = placeBounds(kind, kind === 'p' ? key : +key);
     // ล้างคำค้นหลังเลือกอำเภอ/จังหวัด — ไม่งั้นคำที่พิมพ์ (เช่น "โพธา") ยังกรองหมุดอยู่ เห็นแค่จุดที่ชื่อตรงคำนั้น (บั๊กที่เจ้าของเจอ 9 ธ.ค. แชท 18)
     const placeName = pl.querySelector('b').textContent;
@@ -685,7 +686,7 @@ results.addEventListener('click', e => {
     if (reduced) map.fitBounds(b, { padding: [20, 20] }); else map.flyToBounds(b, { padding: [20, 20], duration: 0.7 });
     return placeHintNow(); // ปิดข้อความเตือนของพื้นที่ก่อนหน้าก่อน (เลือกพื้นที่ใหม่ภายใน 6 วิ เคยเห็นคำเตือนของที่เก่าค้าง · แชท 23)
   }
-  const b = e.target.closest('[data-id]'); if (b) { results.hidden = true; $('#toast').hidden = true; q.blur(); setView('map'); select(+b.dataset.id, true); } // เลือกจุดจากผลค้นหา = เลิกดูพื้นที่เดิม → ปิดคำเตือนของพื้นที่เดิม (แชท 23)
+  const b = e.target.closest('[data-id]'); if (b) { results.hidden = true; $('#toast').hidden = true; q.blur(); if (fsQ) fsSearch(false); setView('map'); select(+b.dataset.id, true); } // เลือกจุดจากผลค้นหา = เลิกดูพื้นที่เดิม → ปิดคำเตือนของพื้นที่เดิม (แชท 23)
 });
 
 // อำเภอ/จังหวัดที่เลือกไม่มีจุดในหมวดที่เปิดอยู่ → บอกตรง ๆ + ปุ่มไปดูจุดที่ใกล้ที่สุด (แผนที่ว่างเฉย ๆ ดูเหมือนแอปเสีย)
@@ -985,7 +986,7 @@ function closeSheet() {
   scrim.hidden = true; if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 scrim.onclick = closeSheet;
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!scrim.hidden) closeSheet(); else if (st.sel !== null) closeCard(); else if (fsOn) fsOpen ? fsMenu(false) : setFs(false); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!scrim.hidden) closeSheet(); else if (st.sel !== null) closeCard(); else if (fsOn) fsQ ? fsSearch(false) : fsOpen ? fsMenu(false) : setFs(false); } });
 
 // ---------- เต็มจอ (เจ้าของเลือกแบบ A แชท 32) ----------
 // ซ่อนแถบบน (ค้นหา · หมวด · ประเภท) + แถบล่าง (แท็บ) → แผนที่เต็มจอ · คอม/Android ซ่อนแถบเบราว์เซอร์ด้วย (iPhone Safari ไม่ยอม → ซ่อนได้แค่แถบของแอป)
@@ -997,12 +998,25 @@ function fsBtnUpd() {
   fsBtn.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${fsOn ? FS_OUT : FS_IN}</svg>`;
   fsBtn.setAttribute('aria-pressed', fsOn); fsBtn.setAttribute('aria-label', fsOn ? 'ออกจากเต็มจอ' : 'เต็มจอ');
 }
+// ค้นหาตอนเต็มจอ (เจ้าของเลือกแบบ ก แชท 37): ปุ่มแว่นขยายมุมซ้ายบน → ช่องค้นหาเดิมโผล่ทับแผนที่ · เลือกผลแล้วเก็บเอง
+const fsFind = $('#fsFind');
+let fsQ = false;
+function fsSearch(open) {
+  fsQ = open; appEl.classList.toggle('fsq', open);
+  if (open) {
+    if (fsOpen) fsMenu(false);
+    q.focus();
+    if (q.value.trim() && !st.place) doSearch(); // คำที่ค้างอยู่ → โชว์ผลเดิมต่อ
+  } else { results.hidden = true; if (document.activeElement === q) q.blur(); if (fsOn) fsFind.focus(); }
+}
 function fsMenu(open) {
+  if (open && fsQ) fsSearch(false);
   fsOpen = open; appEl.classList.toggle('fsopen', open); fsPill.setAttribute('aria-expanded', open);
   if (open) { const b = $('#chips [aria-pressed=true]'); if (b) b.focus(); } else if (fsOn) fsPill.focus();
 }
 function setFs(on) {
-  fsOn = on; appEl.classList.toggle('fs', on); fsPill.hidden = !on; fsMenu(false); fsBtnUpd();
+  if (!on && fsQ) fsSearch(false);
+  fsOn = on; appEl.classList.toggle('fs', on); fsPill.hidden = !on; fsFind.hidden = !on; fsMenu(false); fsBtnUpd();
   if (on) {
     setView('map'); results.hidden = true;
     const d = document.documentElement; // เต็มจอจริงของเบราว์เซอร์ (ถ้าเครื่องยอม) · ไม่ยอมก็ใช้แบบซ่อนแถบอย่างเดียว
@@ -1022,9 +1036,11 @@ function fsPillUpd(n) {
 }
 fsBtn.addEventListener('click', () => setFs(!fsOn));
 fsPill.addEventListener('click', () => fsMenu(true));
+fsFind.addEventListener('click', () => fsSearch(!fsQ));
+$('#fsqX').addEventListener('click', () => fsSearch(false));
 $('#fsDone').addEventListener('click', () => fsMenu(false));
 $('#sub').addEventListener('click', e => { const b = e.target.closest('[data-sub]'); if (fsOn && b && b.dataset.sub !== 'try') fsMenu(false); });
-map.on('click', () => { if (fsOpen) fsMenu(false); });
+map.on('click', () => { if (fsOpen) fsMenu(false); if (fsQ) fsSearch(false); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && fsOn) setFs(false); }); // กด Esc / ปุ่มย้อนกลับของเบราว์เซอร์ = ออกจากเต็มจอทั้งหมด
 fsBtnUpd();
 document.addEventListener('click', e => {
@@ -1392,8 +1408,12 @@ function renderAbout() {
         : `<p class="hint">ติดตั้งเป็นไอคอนบนหน้าจอ: ${ios ? 'ใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น) → "เพิ่มไปยังหน้าจอโฮม"' : 'กดเมนู ⋮ ของเบราว์เซอร์ → "ติดตั้งแอป" หรือ "เพิ่มลงในหน้าจอหลัก"'}</p>`) +
     `<p class="hint">ใช้ได้แม้ไม่มีเน็ต: ข้อมูลจุดทั้งหมดเก็บในเครื่องแล้ว · แผนที่เห็นเฉพาะส่วนที่เคยเปิดดู · ระยะทางตามถนนต้องมีเน็ต</p>` +
     `<p class="hint">แผนที่และพิกัดที่กินบางร้าน © ผู้ร่วมสร้าง OpenStreetMap (ODbL) · พื้นแผนที่ Stadia Maps / OpenMapTiles · ระยะทางตามถนน OSRM (FOSSGIS) · ตัวแผนที่ Leaflet` +
-    (GEO ? ` · ${esc(GEO.src)}` : '') + `</p>`;
+    (GEO ? ` · ${esc(GEO.src)}` : '') + `</p>` +
+    `<button type="button" class="b" data-open="help">${ic('info')}<span>วิธีใช้แอป</span></button>` + verHtml();
 }
+// เลขเวอร์ชัน (มาจาก version.js · เจ้าของขอ แชท 37) — โชว์ท้ายแผ่น "เกี่ยวกับ" และ "วิธีใช้" ให้ผู้ใช้เช็กได้ว่าเครื่องตัวเองเป็นรุ่นไหน
+const verTxt = () => 'จอดดี เวอร์ชัน ' + (self.JD_VER || '?') + (self.JD_DATE ? ' · ' + fmtDay(self.JD_DATE) : '');
+const verHtml = () => `<p class="ver">${esc(verTxt())}</p>`;
 $('#about').addEventListener('click', async e => {
   if (!e.target.closest('#install') || !installEvt) return;
   installEvt.prompt();
@@ -1414,7 +1434,71 @@ $('#about').addEventListener('click', async e => {
     li('<span class="lgme"></span>', 'ตำแหน่งของฉัน (กระพริบ = ใช้ GPS อยู่)') +
     li('<span class="lgring"></span>', 'วงระยะเส้นตรง 5 · 10 · 25 · 50 กม. จากตำแหน่งของฉัน') +
     li('<span class="lgroute"></span>', 'เส้นทางทริปของฉัน (ลากเส้นตรงตามลำดับ)') +
-    `</ul><button type="button" class="b" data-open="about">${ic('info')}<span>เกี่ยวกับจอดดี</span></button>`;
+    `</ul><div class="acts"><button type="button" class="b" data-open="help">${ic('info')}<span>วิธีใช้แอป</span></button>` +
+    `<button type="button" class="b" data-open="about">${ic('info')}<span>เกี่ยวกับจอดดี</span></button></div>`;
+}
+
+// วิธีใช้แอปเบื้องต้น (เจ้าของขอ แชท 37) — เปิดจากปุ่ม ? บนแผนที่ · แต่ละหัวข้อกดเปิด/ปิดได้ · "เพิ่มจุดใหม่" เปิดไว้ก่อน (เจ้าของเน้น)
+{
+  const sec = (title, body, open) => `<details class="hp"${open ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+  const ol = items => `<ol>${items.map(t => `<li>${t}</li>`).join('')}</ol>`;
+  const ul = items => `<ul>${items.map(t => `<li>${t}</li>`).join('')}</ul>`;
+  $('#help').innerHTML = head('วิธีใช้จอดดี') +
+    sec('หาที่นอน ที่เที่ยว ที่กิน บนแผนที่', ul([
+      'กดปุ่มหมวดด้านบน (<b>ที่นอน · ที่เที่ยว · ที่กิน · เติมพลัง</b>) แผนที่จะโชว์เฉพาะหมวดนั้น แล้วเลือกประเภทย่อยได้ เช่น อุทยาน จอดฟรี ก๋วยเตี๋ยว แก๊ส LPG',
+      'กดหมวดเดิมซ้ำ = กลับไปเห็นทุกหมวด',
+      'วงกลมมีตัวเลข = หลายจุดอยู่ใกล้กัน กดเพื่อซูมเข้า',
+      'กดหมุด = เปิดการ์ดรายละเอียด (ระยะทาง เวลาขับ โน้ต ข้อมูลรถบ้าน)',
+    ])) +
+    sec('ค้นหา', ul([
+      'พิมพ์ชื่อจุด อำเภอ หรือจังหวัด ในช่องค้นหาด้านบน',
+      'เลือกอำเภอ/จังหวัด = แผนที่ไปที่นั่น และตัวเลขบนปุ่มนับเฉพาะจุดในพื้นที่นั้น · ลบคำในช่องค้นหาเพื่อกลับไปดูทั้งประเทศ',
+      'พิมพ์ "แก๊ส" = ปั๊มที่มีแก๊ส LPG ทุกปั๊ม',
+    ])) +
+    sec('ในการ์ดของแต่ละจุด', ul([
+      '<b>นำทาง</b> = เปิด Google Maps นำทางไปจุดนั้น',
+      '<b>ดูบน Google</b> = ดูรูป รีวิว เวลาเปิด',
+      '<b>เก็บเข้าทริป</b> = เก็บไว้ในแท็บทริป',
+      '<b>แก้ข้อมูล</b> / <b>แจ้งว่าปิดแล้ว</b> (ท้ายการ์ด) = บอกเจ้าของแอปเมื่อข้อมูลไม่ตรง',
+    ])) +
+    sec('ตำแหน่งของฉัน และ "ใกล้ฉัน"', ul([
+      'ปุ่มลูกศรด้านขวาของแผนที่ = ใช้ GPS หาตำแหน่งของคุณ (ครั้งแรกเบราว์เซอร์จะถามอนุญาต)',
+      'GPS ใช้ไม่ได้ ตั้งตำแหน่งเองได้: แตะบนแผนที่ หรือวางพิกัดจาก Google Maps',
+      'แท็บ <b>ใกล้ฉัน</b> (ด้านล่าง) = รายชื่อจุดเรียงจากใกล้ไปไกล',
+    ])) +
+    sec('ทริปของฉัน', ul([
+      'กด "เก็บเข้าทริป" ในการ์ด แล้วไปดูที่แท็บ <b>ทริป</b> (ด้านล่าง)',
+      'เลื่อนลำดับขึ้น/ลง เพิ่มวัน และกด <b>นำทางทั้งทริป</b> เพื่อเปิดใน Google Maps',
+      'มีจุดนอนใกล้เส้นทางให้เลือกเพิ่ม · ทริปเก็บไว้ในเครื่องนี้เท่านั้น',
+    ])) +
+    sec('เพิ่มจุดใหม่ (จุดที่คุณรู้จัก)', ol([
+      'กดปุ่ม <b>หมุดมีเครื่องหมายบวก</b> ด้านขวาของแผนที่ (หรือในแผ่น "เกี่ยวกับจอดดี")',
+      'เลือกตำแหน่ง 1 ใน 3 วิธี:' + ul([
+        '<b>ตำแหน่งของฉัน</b> — ใช้เมื่อยืนอยู่ตรงจุดนั้น (ต้องเปิด GPS)',
+        '<b>แตะบนแผนที่</b> — ซูม/เลื่อนหาก่อน แล้วแตะตรงจุดนั้น',
+        '<b>วางพิกัด หรือลิงก์จาก Google Maps</b> — ใน Google Maps กดค้างตรงจุด แล้วแตะตัวเลขพิกัดเพื่อคัดลอก มาวางในช่อง (ลิงก์ย่อ maps.app.goo.gl ใช้ไม่ได้)',
+      ]),
+      'ใส่ <b>ชื่อจุด</b> (อย่างน้อย 3 ตัวอักษร) และเลือก <b>หมวด</b>',
+      'เขียนรายละเอียดได้ เช่น จอดได้กี่คัน มีไฟ น้ำ ห้องน้ำไหม ค่าจอดเท่าไร (ไม่ใส่ก็ได้)',
+      'กด <b>ส่งให้เจ้าของแอปตรวจ</b> — ตรวจแล้วจะขึ้นแอปให้ทุกคนเห็น ไม่ต้องสมัครสมาชิก',
+    ]) + '<p class="hint">ถ้าแอปบอกว่าใกล้ ๆ มีจุดนั้นอยู่แล้ว ให้เปิดการ์ดของจุดนั้นแล้วกด "แก้ข้อมูล" แทน</p>', true) +
+    sec('แผนที่เต็มจอ', ul([
+      'ปุ่มสี่มุมด้านขวาของแผนที่ = เต็มจอ · กดอีกครั้งเพื่อออก',
+      'ตอนเต็มจอ มุมซ้ายบน: <b>แว่นขยาย</b> = ค้นหา · <b>ป้ายหมวด</b> = เปลี่ยนหมวด/ประเภท',
+    ])) +
+    sec('ใช้ตอนไม่มีเน็ต / ติดตั้งเป็นแอป', ul([
+      'ข้อมูลจุดทั้งหมดเก็บในเครื่องแล้ว ไม่มีเน็ตก็ค้นและดูการ์ดได้',
+      'พื้นแผนที่เห็นเฉพาะส่วนที่เคยเปิดดูตอนมีเน็ต → ก่อนออกเดินทาง เปิดดูแผนที่รอบจุดที่จะไปไว้ก่อน',
+      'ติดตั้งเป็นไอคอนบนหน้าจอ: ดูวิธีในแผ่น "เกี่ยวกับจอดดี"',
+      'แอปอัปเดตเองเมื่อมีรุ่นใหม่ · เช็กรุ่นที่ใช้อยู่ได้ท้ายแผ่นนี้',
+    ])) +
+    sec('ปุ่มอื่น ๆ', ul([
+      '<b>ถาม AI</b> (ด้านล่าง) = แอปเตรียมคำถามพร้อมรายชื่อจุดใกล้คุณ ไปถามใน ChatGPT หรือ Gemini',
+      'ปุ่มพระอาทิตย์/พระจันทร์ มุมขวาบน = สลับโหมดกลางวัน/กลางคืน',
+      'แตะบนแผนที่ = ป้ายมุมล่างบอกว่าตรงนั้นคืออำเภอ/จังหวัดอะไร',
+    ])) +
+    `<div class="acts"><button type="button" class="b" data-open="legend">${ic('map')}<span>สัญลักษณ์</span></button>` +
+    `<button type="button" class="b" data-open="about">${ic('info')}<span>เกี่ยวกับจอดดี</span></button></div>` + verHtml();
 }
 
 // ---------- โหมดกลางคืน ----------
@@ -1469,11 +1553,22 @@ document.fonts && document.fonts.ready.then(draw);
 
 // ตัวเก็บไฟล์สำหรับใช้ไม่มีเน็ต (service worker) — ใช้ได้เฉพาะเว็บจริง (https หรือ localhost)
 if ('serviceWorker' in navigator && /^(https:|http:\/\/(localhost|127\.0\.0\.1))/.test(location.href)) {
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* ใช้ต่อได้ แค่ไม่มีโหมดไม่มีเน็ต */ }));
-  // เปิดครั้งแรก: แผนที่โหลดไปก่อนที่ตัวเก็บไฟล์จะเริ่มทำงาน → พอเริ่มทำงานแล้ว ขอซ้ำอีกครั้งให้มันเก็บไว้
-  // (ของซ้ำมาจากที่เบราว์เซอร์จำไว้ ไม่เปลืองเน็ต) · ฟอนต์ ตัวเก็บไฟล์โหลดเก็บเอง (sw.js cacheFonts)
-  if (!navigator.serviceWorker.controller) {
-    navigator.serviceWorker.addEventListener('controllerchange', () => tiles.redraw(), { once: true });
-  }
+  // updateViaCache:'none' = เช็กรุ่นใหม่ (sw.js + version.js) จากเว็บจริงทุกครั้ง ไม่ใช้ของที่เบราว์เซอร์จำไว้ 10 นาที (แชท 37)
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { /* ใช้ต่อได้ แค่ไม่มีโหมดไม่มีเน็ต */ }));
+  const hadSw = !!navigator.serviceWorker.controller;
+  let newVer = false;
+  // ว่างพอจะโหลดหน้าใหม่ไหม: ไม่มีแผ่นเปิดอยู่ (ฟอร์มเพิ่มจุด/แก้ข้อมูลที่พิมพ์ค้างจะหาย) · ไม่ได้กำลังแตะเลือกตำแหน่ง · ไม่ได้พิมพ์ค้นหา
+  const idle = () => scrim.hidden && !picking && document.activeElement !== q;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // เปิดครั้งแรก: แผนที่โหลดไปก่อนที่ตัวเก็บไฟล์จะเริ่มทำงาน → พอเริ่มทำงานแล้ว ขอซ้ำอีกครั้งให้มันเก็บไว้
+    // (ของซ้ำมาจากที่เบราว์เซอร์จำไว้ ไม่เปลืองเน็ต) · ฟอนต์ ตัวเก็บไฟล์โหลดเก็บเอง (sw.js cacheFonts)
+    if (!hadSw) return tiles.redraw();
+    // มีรุ่นใหม่ติดตั้งเสร็จ (แชท 37): หน้าที่เปิดอยู่ยังเป็นรุ่นเก่า → โหลดหน้าใหม่ให้เอง 1 ครั้ง ผู้ใช้ไม่ต้องปิดเปิดแอปเอง
+    // เพิ่งเปิดแอป (ไม่เกิน 30 วิ) และว่าง → โหลดเลย · ไม่งั้นบอกด้วยป้าย แล้วโหลดตอนกลับมาที่แอปครั้งหน้า
+    if (newVer) return; newVer = true;
+    if (performance.now() < 30000 && idle() && st.sel == null) return location.reload();
+    toast('มีจอดดีรุ่นใหม่แล้ว', 'เปิดรุ่นใหม่', () => location.reload());
+  });
+  document.addEventListener('visibilitychange', () => { if (newVer && document.visibilityState === 'visible' && idle()) location.reload(); });
 }
 })();
