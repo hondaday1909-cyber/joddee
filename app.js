@@ -808,6 +808,26 @@ function srcHtml(p) {
   if (p.by === 'user') return `<p class="src">ที่มา: ผู้ใช้จอดดีส่งเข้ามา${p.t ? ' · ตรวจแล้ว ' + fmtDay(p.t) : ''}</p>`;
   return '';
 }
+// ประกาศปิดอุทยาน (แชท 36 · เจ้าของเลือก: ปิดทั้งอุทยาน + ปิดลาน/บ้านพัก) · data/close.json จาก tools/build-park-close.js
+// ไม่มีไฟล์/โหลดไม่ได้ = การ์ดไม่มีช่องนี้ แอปใช้ได้ปกติ
+let CLOSE = null;
+fetch('data/close.json').then(r => r.ok ? r.json() : null).then(J => { CLOSE = J; if (J && st.sel != null) select(st.sel, false, true); }).catch(() => { });
+function closeHtml(p) {
+  const ix = CLOSE && p.pid && CLOSE.P[p.pid]; if (!ix) return '';
+  const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  const it = ix.map(i => { const [park, what, when, from, to, src, url] = CLOSE.L[i];
+    const now = (!from || from <= today) && (!to || today <= to), past = !!to && to < today;
+    return { park, what, when, from, now, past, src, url }; })
+    .sort((a, b) => (b.now - a.now) || (a.past - b.past) || String(a.from || '').localeCompare(String(b.from || '')));
+  const li = x => `<li class="${x.now ? 'now' : x.past ? 'past' : ''}">${x.now ? '<b>ปิดอยู่ตอนนี้</b> ' : x.past ? '<small>ผ่านไปแล้ว</small> ' : ''}${esc(x.what)}<span class="when">${esc(x.when)}</span>` +
+    (x.url ? ` <a href="${esc(x.url)}" target="_blank" rel="noopener">ข่าว</a>` : '') + '</li>';
+  const srcs = [...new Set(it.map(x => CLOSE.src[x.src]))].join(' · ');
+  // ปิดบางจุด (ไม่ใช่ทั้งอุทยาน) → บอกให้ดูว่าตรงกับที่จะไปไหม ไม่ให้เข้าใจว่าจุดนี้ปิดทั้งหมด
+  const part = !it.some(x => x.now && /^ปิดทั้งอุทยาน|^ปิดอุทยาน/.test(x.what));
+  return `<section class="pclose${it.some(x => x.now) ? ' isnow' : ''}"><h3>ประกาศปิดใน อช.${esc(it[0].park)}</h3>` +
+    (part ? '<p class="part">ปิดเฉพาะจุดที่เขียนไว้ ดูว่าตรงกับที่คุณจะไปไหม</p>' : '') + `<ul>${it.map(li).join('')}</ul>` +
+    `<p>ที่มา: ${esc(srcs)} · ช่วงปิดอาจเปลี่ยน โทรถามอุทยานก่อนไป</p></section>`;
+}
 const noteBy = p => p.by === 'priv' ? 'โน้ตจากเจ้าของแอป' : p.by === 'user' ? 'โน้ตจากผู้ส่ง' : ''; // โน้ตจากข้อมูลตั้งต้น ไม่ใส่ชื่อผู้รวบรวม
 // travelmode=driving: ให้ Google คิดเส้นทางแบบรถยนต์เสมอ (ไม่ใส่ Google อาจเลือกมอเตอร์ไซค์ให้ เวลาจะเร็วเกินจริงสำหรับรถบ้าน)
 const gnav = p => `https://www.google.com/maps/dir/?api=1&destination=${p.la},${p.lo}&travelmode=driving`;
@@ -824,6 +844,7 @@ function select(k, fly, keepScroll) {
     (p.m ? `<p class="adm mc">${ic('sleep')}<span>PT Max Camp · ปั๊มใหญ่ จอดนอนได้</span></p>` : '') +
     (p.g ? `<p class="adm lpg">${ic('gas')}<span>มีแก๊ส LPG</span></p>` : '') +
     (p.c.includes('eat') && p.y ? `<p class="adm try">${ic('like')}<span>ร้านน่าลอง</span></p>` : '') +
+    closeHtml(p) +
     `<div id="drive">${near ? `<p class="cd"><b>อยู่ใกล้คุณมาก</b> (ไม่ถึง 300 ม.)</p>` : driveHtml(p, cached || (navigator.onLine ? undefined : null))}</div>` +
     (p.no ? `<blockquote class="note"><p>${esc(p.no).replace(/\n+/g, '<br>')}</p>${noteBy(p) ? `<cite>${noteBy(p)}</cite>` : ''}</blockquote>` : '') +
     `<div class="acts"><a class="b go" href="${gnav(p)}" target="_blank" rel="noopener">${ic('nav')}<span>นำทาง</span></a>` +

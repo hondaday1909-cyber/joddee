@@ -180,6 +180,19 @@ body[data-view=near] [data-panel=near],body[data-view=trip] [data-panel=trip]{di
 .rv{background:var(--panel2);border-radius:16px;padding:12px 14px;margin-bottom:10px}
 .rv h3,.tsug h3{font:700 20px "Chakra Petch","IBM Plex Sans Thai",sans-serif;margin:0 0 8px}
 .rv p{margin:0;color:var(--mute);font-size:16px}
+/* ประกาศปิดอุทยาน (แชท 36) · ปิดอยู่ตอนนี้ = กรอบ/ตัวหนังสือสีแดง */
+.pclose{background:var(--panel2);border-radius:16px;padding:12px 14px;margin:4px 0 10px;border:2px solid var(--line)}
+.pclose.isnow{border-color:var(--err)}
+.pclose h3{font:700 18px "Chakra Petch","IBM Plex Sans Thai",sans-serif;margin:0 0 6px}
+.pclose ul{margin:0 0 6px;padding:0;list-style:none}
+.pclose li{margin:0 0 6px;font-size:16px;line-height:1.4}
+.pclose li.now b{color:var(--err)}
+.pclose li.past{color:var(--mute)}
+.pclose li small{font-size:14px}
+.pclose .when{display:block;color:var(--mute);font-size:15px}
+.pclose a{color:var(--link)}
+.pclose p{margin:0;color:var(--mute);font-size:14px}
+.pclose p.part{margin:0 0 8px;font-size:15px;color:var(--ink)}
 .lnk{background:none;border:0;min-height:48px;padding:8px 6px;color:var(--link);font-weight:600;text-decoration:underline;text-underline-offset:4px}
 .rep{margin:0;display:flex;gap:10px;flex-wrap:wrap}
 

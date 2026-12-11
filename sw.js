@@ -7,7 +7,7 @@
 //   ② ข้อยกเว้นเป็นของอุปกรณ์มือถือเท่านั้น → บนคอมฯ ไม่เก็บแผ่นแผนที่เลย (ใช้แคชปกติของเบราว์เซอร์)
 // - ฟอนต์: เก็บครั้งแรกที่โหลด
 // แก้ไฟล์แอปแล้วต้องเปลี่ยนเลข VERSION ทุกครั้ง ไม่งั้นเครื่องผู้ใช้จะได้ของเก่า
-const VERSION = 'jd-2026-12-11a';
+const VERSION = 'jd-2026-12-11b';
 const APP = 'jd-app-' + VERSION, TILES = 'jd-tiles-v3', FONTS = 'jd-fonts-v1';
 const MAX_BYTES = 90e6, TRIM_TO = 80e6; // เกิน 90 MB → ลบแผ่นเก่าสุดจนเหลือ 80 MB
 // มือถือ/แท็บเล็ตหรือไม่ (iPad ที่แจ้งตัวเป็น Mac จะนับเป็นคอมฯ = ไม่เก็บ ฝั่งปลอดภัยตามกติกา)
@@ -17,7 +17,7 @@ const NET_WAIT = 8000; // มือถือ: รอเน็ตนานสุ�
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans+Thai:wght@500;600&display=swap';
 const FILES = [
   './', 'index.html', 'app.css', 'sub.js', 'app.js', 'lib/leaflet.js', 'lib/leaflet.css',
-  'data/points.json', 'data/geo.json', 'data/th.json', 'manifest.webmanifest',
+  'data/points.json', 'data/geo.json', 'data/th.json', 'data/close.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 
